@@ -2,7 +2,7 @@
  * @name DiscordRice
  * @author Pota
  * @description Settings for the discord-rice theme in one terminal-style window, behind a rice bowl button in the channel header: font, corners, wallpaper, ASCII wallpaper, what to hide, and folder looks.
- * @version 1.1.2
+ * @version 1.1.3
  * @source https://github.com/Plyxen/discord-rice
  * @website https://github.com/Plyxen/discord-rice
  */
@@ -271,6 +271,8 @@ var settings = definePluginSettings({
   hideStickerButton: { type: OptionType.BOOLEAN, description: "Hide the sticker button", default: false, hidden: true },
   hideNotificationButton: { type: OptionType.BOOLEAN, description: "Hide the notification bell", default: true, hidden: true },
   hideVideoCallButton: { type: OptionType.BOOLEAN, description: "Hide the video call button", default: true, hidden: true },
+  hideAddServerButton: { type: OptionType.BOOLEAN, description: "Hide the Add a Server button", default: false, hidden: true },
+  hideDiscoverButton: { type: OptionType.BOOLEAN, description: "Hide the Discover button", default: false, hidden: true },
   plainFolders: { type: OptionType.BOOLEAN, description: "Plain folder icons", default: true, hidden: true },
   monoServerIcons: {
     type: OptionType.SELECT,
@@ -322,6 +324,8 @@ var DEFAULTS = {
   hideStickerButton: false,
   hideNotificationButton: true,
   hideVideoCallButton: true,
+  hideAddServerButton: false,
+  hideDiscoverButton: false,
   plainFolders: true,
   monoServerIcons: "off",
   glassMenus: true,
@@ -508,6 +512,8 @@ function applyStyle(checkAscii = true) {
     "--hide-sticker-button": onOff(s.hideStickerButton),
     "--hide-notification-button": onOff(s.hideNotificationButton),
     "--hide-video-call-button": onOff(s.hideVideoCallButton),
+    "--hide-add-server-button": onOff(s.hideAddServerButton),
+    "--hide-discover-button": onOff(s.hideDiscoverButton),
     "--plain-folders": onOff(s.plainFolders),
     "--mono-server-icons": s.monoServerIcons,
     "--glass-menus": onOff(s.glassMenus),
@@ -1488,7 +1494,7 @@ function Wallpaper() {
   ] }), /* @__PURE__ */ React.createElement(Range, { k: "asciiSize", label: "character size", values: [6, 8, 10, 12, 14, 16], show: (v) => `${v}px` }));
 }
 function Hide() {
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Heading, null, "channel header"), /* @__PURE__ */ React.createElement(Check, { k: "hideInbox", label: "inbox button", desc: "the discord-rice button takes its place." }), /* @__PURE__ */ React.createElement(Check, { k: "hideNotificationButton", label: "notification bell", desc: "right-click a channel for the same settings." }), /* @__PURE__ */ React.createElement(Check, { k: "hideVideoCallButton", label: "video call button", desc: "in DMs. voice call stays; turn your camera on once in the call." }), /* @__PURE__ */ React.createElement(Heading, null, "chat bar"), /* @__PURE__ */ React.createElement(Check, { k: "hideGiftButton", label: "gift button" }), /* @__PURE__ */ React.createElement(Check, { k: "hideAppsButton", label: "apps button", desc: "the apps / activities launcher." }), /* @__PURE__ */ React.createElement(Check, { k: "hideStickerButton", label: "sticker button" }), /* @__PURE__ */ React.createElement(Heading, null, "lists"), /* @__PURE__ */ React.createElement(Check, { k: "hideNameplates", label: "nameplates", desc: "picture strips behind names in the member list, DM list and user panel." }), /* @__PURE__ */ React.createElement(Check, { k: "hideQuests", label: "quests", desc: "the card above your user panel, and quest embeds in chat." }), /* @__PURE__ */ React.createElement(Check, { k: "hideStoreTabs", label: "nitro, shop, quests tabs", desc: "the rows at the top of the DM list." }));
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Heading, null, "channel header"), /* @__PURE__ */ React.createElement(Check, { k: "hideInbox", label: "inbox button", desc: "the discord-rice button takes its place." }), /* @__PURE__ */ React.createElement(Check, { k: "hideNotificationButton", label: "notification bell", desc: "right-click a channel for the same settings." }), /* @__PURE__ */ React.createElement(Check, { k: "hideVideoCallButton", label: "video call button", desc: "in DMs. voice call stays; turn your camera on once in the call." }), /* @__PURE__ */ React.createElement(Heading, null, "chat bar"), /* @__PURE__ */ React.createElement(Check, { k: "hideGiftButton", label: "gift button" }), /* @__PURE__ */ React.createElement(Check, { k: "hideAppsButton", label: "apps button", desc: "the apps / activities launcher." }), /* @__PURE__ */ React.createElement(Check, { k: "hideStickerButton", label: "sticker button" }), /* @__PURE__ */ React.createElement(Heading, null, "lists"), /* @__PURE__ */ React.createElement(Check, { k: "hideNameplates", label: "nameplates", desc: "picture strips behind names in the member list, DM list and user panel." }), /* @__PURE__ */ React.createElement(Check, { k: "hideQuests", label: "quests", desc: "the card above your user panel, and quest embeds in chat." }), /* @__PURE__ */ React.createElement(Check, { k: "hideStoreTabs", label: "nitro, shop, quests tabs", desc: "the rows at the top of the DM list." }), /* @__PURE__ */ React.createElement(Heading, null, "server list"), /* @__PURE__ */ React.createElement(Check, { k: "hideAddServerButton", label: "add a server button", desc: "the + under your servers. invite links still work; untick to create a server." }), /* @__PURE__ */ React.createElement(Check, { k: "hideDiscoverButton", label: "discover button", desc: "the compass under your servers." }));
 }
 function Servers() {
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Check, { k: "plainFolders", label: "plain folders", desc: "a closed folder shows a folder icon instead of a 2×2 grid. a folder look takes its place." }), /* @__PURE__ */ React.createElement(Choice, { k: "monoServerIcons", label: "b/w icons", desc: "server pictures and folders in black and white.", options: [

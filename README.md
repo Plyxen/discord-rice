@@ -112,6 +112,8 @@ Without the plugin, every option is a CSS variable at the top of the theme file.
 | `--hide-sticker-button` | `off` | Sticker button in the chat bar. |
 | `--hide-notification-button` | `on` | The bell in the channel header. Right-click a channel for the same settings. |
 | `--hide-video-call-button` | `on` | The camera in the DM header. The voice call button stays, and you can turn your camera on once in the call. |
+| `--hide-add-server-button` | `off` | The + under your servers. Hidden, an invite link still joins a server, but nothing creates one. |
+| `--hide-discover-button` | `off` | The compass under your servers. |
 | `--home-icon` | `arch` | Arch logo on the home button. `discord` brings back Discord's logo. |
 | `--mono-window-controls` | `on` | Grey window dots instead of red / yellow / green. `--dot-size` is their size. |
 | `--corner-room` | `168px` | Room kept free at the right end of the channel header, where the inbox, plugin buttons and window dots sit now that there is no top bar (in the `:root` block). It is room for two buttons; the theme adds 40px by itself for each further one, such as Discord's "update ready" arrow or a plugin's button. |

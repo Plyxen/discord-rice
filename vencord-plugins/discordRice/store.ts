@@ -46,6 +46,8 @@ export const settings = definePluginSettings({
     hideStickerButton: { type: OptionType.BOOLEAN, description: "Hide the sticker button", default: false, hidden: true },
     hideNotificationButton: { type: OptionType.BOOLEAN, description: "Hide the notification bell", default: true, hidden: true },
     hideVideoCallButton: { type: OptionType.BOOLEAN, description: "Hide the video call button", default: true, hidden: true },
+    hideAddServerButton: { type: OptionType.BOOLEAN, description: "Hide the Add a Server button", default: false, hidden: true },
+    hideDiscoverButton: { type: OptionType.BOOLEAN, description: "Hide the Discover button", default: false, hidden: true },
     plainFolders: { type: OptionType.BOOLEAN, description: "Plain folder icons", default: true, hidden: true },
     monoServerIcons: {
         type: OptionType.SELECT, description: "Black-and-white server icons", hidden: true,
@@ -86,7 +88,8 @@ export type Store = typeof settings.store;
 
 export const DEFAULTS: Partial<Store> = {
     hideInbox: true, hideNameplates: true, hideQuests: true, hideStoreTabs: true, hideGiftButton: true,
-    hideAppsButton: true, hideStickerButton: false, hideNotificationButton: true, hideVideoCallButton: true, plainFolders: true, monoServerIcons: "off", glassMenus: true,
+    hideAppsButton: true, hideStickerButton: false, hideNotificationButton: true, hideVideoCallButton: true,
+    hideAddServerButton: false, hideDiscoverButton: false, plainFolders: true, monoServerIcons: "off", glassMenus: true,
     archLogo: true, monoWindowControls: true, grain: true, font: "iosevka", corners: 3, wallpaper: "",
     wallpaperDim: 0.5, asciiWallpaper: "off", asciiSize: 10
 };
@@ -301,6 +304,8 @@ export function applyStyle(checkAscii = true) {
         "--hide-sticker-button": onOff(s.hideStickerButton),
         "--hide-notification-button": onOff(s.hideNotificationButton),
         "--hide-video-call-button": onOff(s.hideVideoCallButton),
+        "--hide-add-server-button": onOff(s.hideAddServerButton),
+        "--hide-discover-button": onOff(s.hideDiscoverButton),
         "--plain-folders": onOff(s.plainFolders),
         "--mono-server-icons": s.monoServerIcons,
         "--glass-menus": onOff(s.glassMenus),

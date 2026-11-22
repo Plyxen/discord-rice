@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description Linux-rice Discord: misty wallpaper, tiled panes split by thin lines, Iosevka, greyscale, plain folders, no top bar, no store or quest clutter.
  * @author Pota
- * @version 4.2.7
+ * @version 4.2.8
  * @license GPL-3.0-or-later
  * @source https://github.com/Plyxen/discord-rice
  */
@@ -47,6 +47,8 @@ body {
     --hide-sticker-button: off; /* sticker button in the chat bar */
     --hide-notification-button: on; /* the bell in the channel header (right-click a channel for its notification settings) */
     --hide-video-call-button: on; /* the camera in the DM header. The voice call button stays, and you can turn the camera on in the call */
+    --hide-add-server-button: off; /* the + under your servers. Hidden, an invite link still joins a server, but nothing creates one */
+    --hide-discover-button: off; /* the compass under your servers */
 
     /* ---- look ---- */
     --mono-server-icons: off; /* off | on | hover: black-and-white server pictures. hover = colour under the mouse */
@@ -1236,6 +1238,21 @@ body .videoControls_qOjco6 > * {
 }
 @container style(--hide-video-call-button: on) {
     [class*='toolbar_'] [aria-label='Start Video Call'] {
+        display: none;
+    }
+}
+
+/* the two round buttons under your servers: "Add a Server" (+) and "Discover" (the compass). The whole row
+   goes, not only the button, so no gap is left. Both are off unless you ask: with the + hidden there is no
+   button to create a server (an invite link still joins one).
+   Speed: an exact class name in front of :has(), so only the rows of the server list are looked at */
+@container style(--hide-add-server-button: on) {
+    :is(.tutorialContainer_rwEpIL, .listItem_rwEpIL):has([data-list-item-id='guildsnav___create-join-button']) {
+        display: none;
+    }
+}
+@container style(--hide-discover-button: on) {
+    .listItem_rwEpIL:has([data-list-item-id='guildsnav___guild-discover-button']) {
         display: none;
     }
 }
