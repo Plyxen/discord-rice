@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description Linux-rice Discord: misty wallpaper, tiled panes split by thin lines, Iosevka, greyscale, plain folders, no top bar, no store or quest clutter.
  * @author Pota
- * @version 4.2.8
+ * @version 4.2.9
  * @license GPL-3.0-or-later
  * @source https://github.com/Plyxen/discord-rice
  */
@@ -1385,7 +1385,7 @@ body .videoControls_qOjco6 > * {
    suggestions, dialogs. Styled like rofi or a floating window in Hyprland: small corners, a thin
    light border instead of a drop shadow, flat inputs */
 :is(.menu_M3qk4j, .contentWrapper_58b0l2, .autocomplete_rg6La1, .container_cbVzxY,
-    .messagesPopoutWrap_6bgemo, .popout_j5xNzb, .root__KoJTP, .container_dvN-MP) {
+    .messagesPopoutWrap_6bgemo, .popout_j5xNzb, .browser_l-3BKx, .root__KoJTP, .container_dvN-MP) {
     border: 1px solid var(--float-border) !important;
     border-radius: var(--radius-sm) !important;
     box-shadow: none !important;
@@ -1405,11 +1405,11 @@ body .videoControls_qOjco6 > * {
        positions keep theirs: the autocomplete above the chat bar (emoji, @, /) is position: absolute,
        and making it relative pushes the chat bar up the screen */
     :where(.menu_M3qk4j, .contentWrapper_58b0l2, .autocomplete_rg6La1, .container_cbVzxY,
-        .messagesPopoutWrap_6bgemo, .popout_j5xNzb) {
+        .messagesPopoutWrap_6bgemo, .popout_j5xNzb, .browser_l-3BKx) {
         position: relative;
     }
     :is(.menu_M3qk4j, .contentWrapper_58b0l2, .autocomplete_rg6La1, .container_cbVzxY,
-        .messagesPopoutWrap_6bgemo, .popout_j5xNzb) {
+        .messagesPopoutWrap_6bgemo, .popout_j5xNzb, .browser_l-3BKx) {
         isolation: isolate;
         background: transparent !important;
         --background-surface-high: transparent;
