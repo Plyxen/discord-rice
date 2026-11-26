@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description Linux-rice Discord: misty wallpaper, tiled panes split by thin lines, Iosevka, greyscale, plain folders, no top bar, no store or quest clutter.
  * @author Pota
- * @version 4.2.9
+ * @version 4.2.10
  * @license GPL-3.0-or-later
  * @source https://github.com/Plyxen/discord-rice
  */
@@ -791,6 +791,12 @@ body,
     --control-primary-background-default: var(--button);
     --control-primary-background-hover: var(--button-hover);
     --control-primary-background-active: var(--button-press);
+}
+/* ...and the round buttons over a profile's banner (add friend, the "..." menu and so on) are dark circles
+   with the icon in plain "white", which is dark in this theme: dark on dark. The icon is light there */
+.bannerButton_C4gRrZ {
+    --white: var(--fg-bright);
+    color: var(--fg-bright);
 }
 
 /* a video or sound file in chat: the player writes on the picture and on its own dark strips, and it does
