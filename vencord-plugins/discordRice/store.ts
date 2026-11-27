@@ -58,7 +58,28 @@ export const settings = definePluginSettings({
         ]
     },
     glassMenus: { type: OptionType.BOOLEAN, description: "Frosted-glass menus", default: true, hidden: true },
-    archLogo: { type: OptionType.BOOLEAN, description: "Arch logo on the home button", default: true, hidden: true },
+    // the old checkbox, from when Arch was the only logo. Only read once, to carry "off" over to homeIcon
+    archLogo: { type: OptionType.BOOLEAN, description: "Arch logo on the home button (old setting)", default: true, hidden: true },
+    homeIcon: {
+        type: OptionType.SELECT, description: "Logo on the home button", hidden: true,
+        options: [
+            { label: "Arch", value: "arch", default: true },
+            { label: "CachyOS", value: "cachyos" },
+            { label: "Debian", value: "debian" },
+            { label: "EndeavourOS", value: "endeavouros" },
+            { label: "Fedora", value: "fedora" },
+            { label: "Gentoo", value: "gentoo" },
+            { label: "Manjaro", value: "manjaro" },
+            { label: "Linux Mint", value: "mint" },
+            { label: "NixOS", value: "nixos" },
+            { label: "openSUSE", value: "opensuse" },
+            { label: "Pop!_OS", value: "popos" },
+            { label: "Ubuntu", value: "ubuntu" },
+            { label: "Void", value: "void" },
+            { label: "Tux", value: "tux" },
+            { label: "Discord's own", value: "discord" }
+        ]
+    },
     monoWindowControls: { type: OptionType.BOOLEAN, description: "Grey window dots", default: true, hidden: true },
     grain: { type: OptionType.BOOLEAN, description: "Film grain", default: true, hidden: true },
     font: {
@@ -90,7 +111,7 @@ export const DEFAULTS: Partial<Store> = {
     hideInbox: true, hideNameplates: true, hideQuests: true, hideStoreTabs: true, hideGiftButton: true,
     hideAppsButton: true, hideStickerButton: false, hideNotificationButton: true, hideVideoCallButton: true,
     hideAddServerButton: false, hideDiscoverButton: false, plainFolders: true, monoServerIcons: "off", glassMenus: true,
-    archLogo: true, monoWindowControls: true, grain: true, font: "iosevka", corners: 3, wallpaper: "",
+    archLogo: true, homeIcon: "arch", monoWindowControls: true, grain: true, font: "iosevka", corners: 3, wallpaper: "",
     wallpaperDim: 0.5, asciiWallpaper: "off", asciiSize: 10
 };
 
@@ -294,6 +315,11 @@ let styleEl: HTMLStyleElement | null = null;
 
 export function applyStyle(checkAscii = true) {
     const s = settings.store;
+    // someone who had unticked the old "arch logo" checkbox keeps Discord's logo
+    if (s.archLogo === false) {
+        s.archLogo = true;
+        s.homeIcon = "discord";
+    }
     const [font, codeFont] = FONTS[s.font] ?? FONTS.iosevka;
     const vars: Record<string, string> = {
         "--hide-nameplates": onOff(s.hideNameplates),
@@ -309,7 +335,7 @@ export function applyStyle(checkAscii = true) {
         "--plain-folders": onOff(s.plainFolders),
         "--mono-server-icons": s.monoServerIcons,
         "--glass-menus": onOff(s.glassMenus),
-        "--home-icon": s.archLogo ? "arch" : "discord",
+        "--home-icon": s.homeIcon,
         "--mono-window-controls": onOff(s.monoWindowControls),
         "--grain": onOff(s.grain),
         "--font": font,

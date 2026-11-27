@@ -2,7 +2,7 @@
  * @name DiscordRice
  * @author Pota
  * @description Settings for the discord-rice theme in one terminal-style window, behind a rice bowl button in the channel header: font, corners, wallpaper, ASCII wallpaper, what to hide, and folder looks.
- * @version 1.1.3
+ * @version 1.2.0
  * @source https://github.com/Plyxen/discord-rice
  * @website https://github.com/Plyxen/discord-rice
  */
@@ -285,7 +285,30 @@ var settings = definePluginSettings({
     ]
   },
   glassMenus: { type: OptionType.BOOLEAN, description: "Frosted-glass menus", default: true, hidden: true },
-  archLogo: { type: OptionType.BOOLEAN, description: "Arch logo on the home button", default: true, hidden: true },
+  // the old checkbox, from when Arch was the only logo. Only read once, to carry "off" over to homeIcon
+  archLogo: { type: OptionType.BOOLEAN, description: "Arch logo on the home button (old setting)", default: true, hidden: true },
+  homeIcon: {
+    type: OptionType.SELECT,
+    description: "Logo on the home button",
+    hidden: true,
+    options: [
+      { label: "Arch", value: "arch", default: true },
+      { label: "CachyOS", value: "cachyos" },
+      { label: "Debian", value: "debian" },
+      { label: "EndeavourOS", value: "endeavouros" },
+      { label: "Fedora", value: "fedora" },
+      { label: "Gentoo", value: "gentoo" },
+      { label: "Manjaro", value: "manjaro" },
+      { label: "Linux Mint", value: "mint" },
+      { label: "NixOS", value: "nixos" },
+      { label: "openSUSE", value: "opensuse" },
+      { label: "Pop!_OS", value: "popos" },
+      { label: "Ubuntu", value: "ubuntu" },
+      { label: "Void", value: "void" },
+      { label: "Tux", value: "tux" },
+      { label: "Discord's own", value: "discord" }
+    ]
+  },
   monoWindowControls: { type: OptionType.BOOLEAN, description: "Grey window dots", default: true, hidden: true },
   grain: { type: OptionType.BOOLEAN, description: "Film grain", default: true, hidden: true },
   font: {
@@ -330,6 +353,7 @@ var DEFAULTS = {
   monoServerIcons: "off",
   glassMenus: true,
   archLogo: true,
+  homeIcon: "arch",
   monoWindowControls: true,
   grain: true,
   font: "iosevka",
@@ -502,6 +526,10 @@ function drawSoon(key, src, mode, cell, tries) {
 var styleEl = null;
 function applyStyle(checkAscii = true) {
   const s = settings.store;
+  if (s.archLogo === false) {
+    s.archLogo = true;
+    s.homeIcon = "discord";
+  }
   const [font, codeFont] = FONTS[s.font] ?? FONTS.iosevka;
   const vars = {
     "--hide-nameplates": onOff(s.hideNameplates),
@@ -517,7 +545,7 @@ function applyStyle(checkAscii = true) {
     "--plain-folders": onOff(s.plainFolders),
     "--mono-server-icons": s.monoServerIcons,
     "--glass-menus": onOff(s.glassMenus),
-    "--home-icon": s.archLogo ? "arch" : "discord",
+    "--home-icon": s.homeIcon,
     "--mono-window-controls": onOff(s.monoWindowControls),
     "--grain": onOff(s.grain),
     "--font": font,
@@ -1501,7 +1529,23 @@ function Servers() {
     ["on", "on"],
     ["hover", "colour on hover"],
     ["off", "off"]
-  ] }), /* @__PURE__ */ React.createElement(Check, { k: "archLogo", label: "arch logo", desc: "on the home button, instead of discord's logo." }));
+  ] }), /* @__PURE__ */ React.createElement(Choice, { k: "homeIcon", label: "home logo", desc: "your distro on the home button. discord brings back discord's own.", options: [
+    ["arch", "arch"],
+    ["cachyos", "cachyos"],
+    ["debian", "debian"],
+    ["endeavouros", "endeavouros"],
+    ["fedora", "fedora"],
+    ["gentoo", "gentoo"],
+    ["manjaro", "manjaro"],
+    ["mint", "mint"],
+    ["nixos", "nixos"],
+    ["opensuse", "opensuse"],
+    ["popos", "pop!_os"],
+    ["ubuntu", "ubuntu"],
+    ["void", "void"],
+    ["tux", "tux"],
+    ["discord", "discord"]
+  ] }));
 }
 var TABS = [
   { id: "about", lead: "what's running, and a few tips.", Pane: About },

@@ -566,7 +566,12 @@ function Servers() {
             <Choice k="monoServerIcons" label="b/w icons" desc="server pictures and folders in black and white." options={[
                 ["on", "on"], ["hover", "colour on hover"], ["off", "off"]
             ]} />
-            <Check k="archLogo" label="arch logo" desc="on the home button, instead of discord's logo." />
+            <Choice k="homeIcon" label="home logo" desc="your distro on the home button. discord brings back discord's own." options={[
+                ["arch", "arch"], ["cachyos", "cachyos"], ["debian", "debian"], ["endeavouros", "endeavouros"],
+                ["fedora", "fedora"], ["gentoo", "gentoo"], ["manjaro", "manjaro"], ["mint", "mint"],
+                ["nixos", "nixos"], ["opensuse", "opensuse"], ["popos", "pop!_os"], ["ubuntu", "ubuntu"],
+                ["void", "void"], ["tux", "tux"], ["discord", "discord"]
+            ]} />
         </>
     );
 }

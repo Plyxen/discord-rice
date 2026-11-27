@@ -114,7 +114,7 @@ Without the plugin, every option is a CSS variable at the top of the theme file.
 | `--hide-video-call-button` | `on` | The camera in the DM header. The voice call button stays, and you can turn your camera on once in the call. |
 | `--hide-add-server-button` | `off` | The + under your servers. Hidden, an invite link still joins a server, but nothing creates one. |
 | `--hide-discover-button` | `off` | The compass under your servers. |
-| `--home-icon` | `arch` | Arch logo on the home button. `discord` brings back Discord's logo. |
+| `--home-icon` | `arch` | Your distro's logo on the home button: `arch`, `cachyos`, `debian`, `endeavouros`, `fedora`, `gentoo`, `manjaro`, `mint`, `nixos`, `opensuse`, `popos`, `ubuntu`, `void`, or `tux` for any Linux. `discord` brings back Discord's logo. |
 | `--mono-window-controls` | `on` | Grey window dots instead of red / yellow / green. `--dot-size` is their size. |
 | `--corner-room` | `168px` | Room kept free at the right end of the channel header, where the inbox, plugin buttons and window dots sit now that there is no top bar (in the `:root` block). It is room for two buttons; the theme adds 40px by itself for each further one, such as Discord's "update ready" arrow or a plugin's button. |
 | `--line`, `--line-focus`, `--float-border` | faint / light grey | The lines between panes, the chat bar's line while typing, and the border around menus (in the `:root` block). |
@@ -197,7 +197,7 @@ After changing a plugin yourself, copy it in again, run `pnpm build`, and restar
 | look | Font, corners, gaps, frosted-glass menus and grey window dots. |
 | wallpaper | The wallpaper link, how dark it is, film grain, and the ASCII wallpaper. |
 | hide | The inbox button, notification bell, video call button, chat bar buttons, nameplates, quests and store tabs. |
-| servers | Plain folders, black-and-white icons and the Arch logo. |
+| servers | Plain folders, black-and-white icons and the home button's logo (Arch, or another distro's). |
 | folders | Every server folder with its look. Open one to pick an ASCII or icon preset, type your own text, or set a picture from a link or a file. Needs FolderPictures. |
 
 - The number keys 1–6 switch tabs, space flips a switch, the arrow keys move a slider, and Esc closes the window. **↺ reset defaults** (click it twice) puts every option back.
@@ -281,5 +281,5 @@ The rules that use exact class names, and may need updating after a big update: 
 discord-rice is licensed under the [GPL-3.0-or-later](LICENSE), like Vencord. Third-party licence texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 - Font: [Iosevka](https://github.com/be5invis/Iosevka) by Belleve Invis (OFL), via [Fontsource](https://fontsource.org) on jsDelivr.
-- Home icon: the Arch Linux logo from [Simple Icons](https://simpleicons.org) (CC0). The logo is a trademark of Arch Linux.
+- Home icon: the Arch Linux logo and the other distro logos from [Simple Icons](https://simpleicons.org) (CC0). Each logo is a trademark of its distribution, and the theme is not affiliated with or endorsed by any of them.
 - Folder icons: [Lucide](https://lucide.dev) (ISC; a few from [Feather](https://feathericons.com), MIT).
