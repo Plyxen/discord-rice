@@ -2,7 +2,7 @@
  * @name FolderPictures
  * @author Pota
  * @description Give server folders their own look instead of the 2x2 grid of their servers: a picture (file or link), an ASCII preset or an icon. Right-click a folder > Folder look.
- * @version 1.0.2
+ * @version 1.0.3
  * @source https://github.com/Plyxen/discord-rice
  * @website https://github.com/Plyxen/discord-rice
  */
@@ -42,6 +42,7 @@ module.exports = __toCommonJS(folderPictures_exports);
 
 // betterdiscord/src/shims/globals.ts
 var THEME_FILE = "discord-rice.theme.css";
+var COLOURS_FILE = "discord-rice-colours.theme.css";
 var React = BdApi.React;
 var VencordNative = {
   themes: {
@@ -56,6 +57,12 @@ var VencordNative = {
       } catch {
         return [];
       }
+    },
+    // The text of the colours file a wallpaper colour tool writes into the themes folder. Like
+    // Vencord's, this fails when there is no such file. Nothing else is read through it
+    async getThemeData(fileName) {
+      if (fileName !== COLOURS_FILE) throw new Error("not a file this plugin reads");
+      return String(require("fs").readFileSync(require("path").join(BdApi.Themes.folder, COLOURS_FILE), "utf8"));
     }
   },
   // BetterDiscord takes Discord's content rules away, so any picture link may load

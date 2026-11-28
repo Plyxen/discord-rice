@@ -10,7 +10,7 @@ Discord made to look like a tiling-WM Linux rice: a theme and a few small plugin
 
 - **Tiled, no gaps.** One misty wallpaper behind the whole window, with the columns split by 1px lines. No floating panels, boxes or shadows, and no top bar. Calls show the wallpaper behind the tiles too, instead of black.
 - **Greyscale.** Made to sit on a black-and-white desktop. Only status dots, unread badges and red "danger" buttons keep a muted colour. Server icons and folders keep their own colours, unless you switch **b/w icons** on.
-- **Or tinted.** The greys can take a colour: one of your own, or the ones [matugen](https://github.com/InioX/matugen) takes from your wallpaper, followed live. See [Colours](#colours).
+- **Or tinted.** The greys can take a colour: one of your own, or the ones a tool such as [matugen](https://github.com/InioX/matugen) or pywal takes from your wallpaper, followed live. See [Colours](#colours).
 - **Terminal touches.** Iosevka everywhere, and the chat bar is a `❯` prompt whose line lights up while you type. The selected channel is a solid bar like ranger's cursor (a faint tint for the voice channel you're in), categories are bold like directories in `ls`, and message times sit in `[brackets]`.
 - **Menus like rofi.** Right-click menus, the emoji/GIF picker and other popouts are dark frosted glass with a thin border.
 - **Dialogs like a terminal window.** Invite, create-channel and "are you sure?" dialogs look like the discord-rice settings window: a title bar with a line under it, a small close button, a line above the buttons, and the same glass as the menus.
@@ -133,13 +133,26 @@ The theme is grey, and stays grey until you give it a colour. **colours** on the
 
 - **grey**, as the theme is made.
 - **custom** takes one colour, typed as `#rrggbb`.
-- **matugen** takes the colours [matugen](https://github.com/InioX/matugen) makes from your wallpaper.
+- **from a tool** takes the colours a wallpaper colour tool makes: [matugen](https://github.com/InioX/matugen), pywal, wallust and the like.
 
 Text, menus and dialogs get a little of the colour. The lines between the panes, the borders of menus, links, the home logo, the selection bars and the light buttons get more. How light each thing is stays as it is in grey, so text reads as well as before. Status dots, badges and "danger" keep their own colours.
 
 Without the plugin, the two colours are CSS variables on `:root` (not on `body`, like the options above): `:root { --rice-tint: #7aa2f7; --rice-accent: #7aa2f7; }` in the mod's CSS box. `--rice-tint` is for the greys and `--rice-accent` for the parts that get more; with only the tint set, the accent is the same colour.
 
-For matugen, save [`matugen/discord-rice-colours.theme.css`](matugen/discord-rice-colours.theme.css) from this repo, and add it to matugen's `config.toml` as a template that is written into the themes folder, next to the theme. With Vencord on Linux:
+#### From a wallpaper tool
+
+The plugin reads one file, `discord-rice-colours.theme.css` in the themes folder, and looks at it again every few seconds. Whatever writes that file works, there is nothing to switch on, and Discord follows a new wallpaper without a restart.
+
+The file can be CSS, JSON or plain `name = #hex` lines. The two colours are looked for under these names, and the first one that is there is taken:
+
+| Colour | Names |
+| --- | --- |
+| tint | `rice-tint`, `tint`, `background`, `surface` |
+| accent | `rice-accent`, `accent`, `primary`, `color4` |
+
+So a tool's own output can often be used as it is: pywal's `colors.css` has `background` and `color4`, and the file that steam-rice's matugen template writes has `tint` and `accent`. A colour is `#rgb`, `#rrggbb` or `#rrggbbaa`. With only one of the two in the file, it is used for both.
+
+**matugen.** Save [`matugen/discord-rice-colours.theme.css`](matugen/discord-rice-colours.theme.css) from this repo, and add it to matugen's `config.toml` as a template that is written into the themes folder. With Vencord on Linux:
 
 ```toml
 [templates.discord-rice]
@@ -147,9 +160,17 @@ input_path = '~/.config/matugen/templates/discord-rice-colours.theme.css'
 output_path = '~/.config/Vencord/themes/discord-rice-colours.theme.css'
 ```
 
-The themes folder is `~/.config/vesktop/themes` for Vesktop, `~/.config/BetterDiscord/themes` for BetterDiscord, and under `~/.var/app/com.discordapp.Discord/config/` for Discord from Flatpak. Run matugen once, then switch **discord-rice colours** on in the themes list, next to discord-rice, and pick **matugen** in the discord-rice window (without the plugin, switching the file on is enough). Vencord and BetterDiscord read a theme file again when it changes, so Discord follows a new wallpaper without a restart.
-
 The template takes `surface` for the tint and `primary` for the accent. For other colours, change the two names in your copy.
+
+**Any other tool.** Have it write a file with the two lines `--rice-tint: #...;` and `--rice-accent: #...;` to that place, from a template of its own. Or link the colours file it already writes to that name, as for pywal:
+
+```sh
+ln -s ~/.cache/wal/colors.css ~/.config/Vencord/themes/discord-rice-colours.theme.css
+```
+
+The themes folder is `~/.config/vesktop/themes` for Vesktop, `~/.config/BetterDiscord/themes` for BetterDiscord, and under `~/.var/app/com.discordapp.Discord/config/` for Discord from Flatpak. Run the tool once, then pick **from a tool** in the discord-rice window.
+
+Without the plugin, the file has to be a theme that sets `--rice-tint` and `--rice-accent` on `:root`, which is what the matugen template writes: switch **discord-rice colours** on in the themes list, next to discord-rice. Vencord and BetterDiscord read a theme file again when it changes.
 
 ## The plugins
 

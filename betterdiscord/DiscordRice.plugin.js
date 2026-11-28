@@ -2,7 +2,7 @@
  * @name DiscordRice
  * @author Pota
  * @description Settings for the discord-rice theme in one terminal-style window, behind a rice bowl button in the channel header: font, corners, wallpaper, ASCII wallpaper, what to hide, and folder looks.
- * @version 1.3.0
+ * @version 1.3.1
  * @source https://github.com/Plyxen/discord-rice
  * @website https://github.com/Plyxen/discord-rice
  */
@@ -42,6 +42,7 @@ module.exports = __toCommonJS(discordRice_exports);
 
 // betterdiscord/src/shims/globals.ts
 var THEME_FILE = "discord-rice.theme.css";
+var COLOURS_FILE = "discord-rice-colours.theme.css";
 var React = BdApi.React;
 var VencordNative = {
   themes: {
@@ -56,6 +57,12 @@ var VencordNative = {
       } catch {
         return [];
       }
+    },
+    // The text of the colours file a wallpaper colour tool writes into the themes folder. Like
+    // Vencord's, this fails when there is no such file. Nothing else is read through it
+    async getThemeData(fileName) {
+      if (fileName !== COLOURS_FILE) throw new Error("not a file this plugin reads");
+      return String(require("fs").readFileSync(require("path").join(BdApi.Themes.folder, COLOURS_FILE), "utf8"));
     }
   },
   // BetterDiscord takes Discord's content rules away, so any picture link may load
@@ -243,6 +250,7 @@ var ErrorBoundary = class extends BdApi.React.Component {
 
 // vencord-plugins/discordRice/store.ts
 var THEME_FILE2 = "discord-rice.theme.css";
+var COLOURS_FILE2 = "discord-rice-colours.theme.css";
 var THEME_LINK = "https://cdn.jsdelivr.net/gh/Plyxen/discord-rice@main/discord-rice.theme.css";
 function isOurLink(link) {
   try {
@@ -334,7 +342,7 @@ var settings = definePluginSettings({
     options: [
       { label: "Grey", value: "grey", default: true },
       { label: "One colour of your own", value: "custom" },
-      { label: "From matugen", value: "matugen" }
+      { label: "From a wallpaper tool (matugen, pywal, wallust...)", value: "file" }
     ]
   },
   colour: { type: OptionType.STRING, description: "Your own colour, as #rrggbb", default: "", hidden: true },
@@ -545,6 +553,49 @@ function drawSoon(key, src, mode, cell, tries) {
     });
   }, 300);
 }
+var TINT_NAMES = ["rice-tint", "tint", "background", "surface"];
+var ACCENT_NAMES = ["rice-accent", "accent", "primary", "color4"];
+function colourIn(text, names) {
+  for (const name of names) {
+    const m = new RegExp(`(?<![\\w-])(?:--|\\$|@)?${name}["']?\\s*[:=]\\s*["']?#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])`, "i").exec(text);
+    if (m) return "#" + (m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1].slice(0, 6)).toLowerCase();
+  }
+  return null;
+}
+function coloursIn(text) {
+  const tint = colourIn(text, TINT_NAMES);
+  const accent = colourIn(text, ACCENT_NAMES);
+  const one = tint ?? accent;
+  return one ? [tint ?? one, accent ?? one] : null;
+}
+var fileColours = null;
+var fileTimer;
+async function readColoursFile() {
+  let found = null;
+  try {
+    const text = await VencordNative.themes.getThemeData(COLOURS_FILE2);
+    if (typeof text === "string") {
+      found = coloursIn(text);
+      if (!found) return;
+    }
+  } catch {
+  }
+  if (!fileTimer || found?.[0] === fileColours?.[0] && found?.[1] === fileColours?.[1]) return;
+  fileColours = found;
+  applyStyle(false);
+}
+function syncColoursFile() {
+  const on = settings.store.colours === "file";
+  if (on === !!fileTimer) return;
+  if (on) {
+    fileTimer = setInterval(readColoursFile, 3e3);
+    readColoursFile();
+  } else {
+    clearInterval(fileTimer);
+    fileTimer = void 0;
+    fileColours = null;
+  }
+}
 var styleEl = null;
 function applyStyle(checkAscii = true) {
   const s = settings.store;
@@ -552,6 +603,8 @@ function applyStyle(checkAscii = true) {
     s.archLogo = true;
     s.homeIcon = "discord";
   }
+  if (s.colours === "matugen") s.colours = "file";
+  if (checkAscii) syncColoursFile();
   const [font, codeFont] = FONTS[s.font] ?? FONTS.iosevka;
   const vars = {
     "--hide-nameplates": onOff(s.hideNameplates),
@@ -584,11 +637,12 @@ function applyStyle(checkAscii = true) {
     styleEl.id = "vc-discord-rice";
   }
   const colour = (s.colour ?? "").trim();
-  const tint = s.colours === "matugen" ? null : s.colours === "custom" && isColour(colour) ? colour : "initial";
-  const root = tint ? `
+  const own = s.colours === "custom" && isColour(colour) ? colour : "initial";
+  const pair = s.colours === "file" ? fileColours : [own, own];
+  const root = pair ? `
 :root:root {
-    --rice-tint: ${tint};
-    --rice-accent: ${tint};
+    --rice-tint: ${pair[0]};
+    --rice-accent: ${pair[1]};
 }` : "";
   styleEl.textContent = `html body {
 ${Object.entries(vars).map(([k, v]) => `    ${k}: ${v};`).join("\n")}
@@ -609,6 +663,9 @@ function teardown() {
   asciiKey = "";
   asciiWaits = 0;
   setAsciiUrl(null);
+  clearInterval(fileTimer);
+  fileTimer = void 0;
+  fileColours = null;
   styleEl?.remove();
 }
 
@@ -1403,7 +1460,7 @@ function Fetch() {
     ["theme", on ? `discord-rice${version ? ` ${version}` : ""}` : "off"],
     ["wm", "tiled, no gaps"],
     ["font", FONTS[s.font]?.[2] ?? "Iosevka"],
-    ["colors", s.colours === "matugen" ? "matugen" : s.colours === "custom" && isColour((s.colour ?? "").trim()) ? s.colour.trim().toLowerCase() : "greyscale"],
+    ["colors", s.colours === "file" ? "from the wallpaper" : s.colours === "custom" && isColour((s.colour ?? "").trim()) ? s.colour.trim().toLowerCase() : "greyscale"],
     ["corners", `${s.corners}px`],
     ["wallpaper", s.asciiWallpaper !== "off" ? `ascii (${s.asciiWallpaper})` : s.wallpaper.trim() ? "custom" : "misty forest"],
     ["folders", String(folders)],
@@ -1537,12 +1594,12 @@ function Folders() {
 var COLOURS_SAY = {
   grey: "the theme as it is made: no colour but status dots, badges and danger.",
   custom: "one colour of your own tints the greys. lines, links, the home logo and buttons get more of it.",
-  matugen: "the colours matugen takes from your wallpaper. discord follows when it changes."
+  file: "the colours a tool takes from your wallpaper: matugen, pywal, wallust and the like. discord follows when they change."
 };
 function useRootColours(mode) {
   const [found, setFound] = useState(null);
   useEffect(() => {
-    if (mode !== "matugen") return setFound(null);
+    if (mode !== "file") return setFound(null);
     const read = () => {
       const cs = getComputedStyle(document.documentElement);
       const tint = cs.getPropertyValue("--rice-tint").trim();
@@ -1550,7 +1607,7 @@ function useRootColours(mode) {
       setFound((was) => tint ? was && was[0] === tint && was[1] === accent ? was : [tint, accent] : null);
     };
     read();
-    const timer = setInterval(read, 3e3);
+    const timer = setInterval(read, 1e3);
     return () => clearInterval(timer);
   }, [mode]);
   return found;
@@ -1569,8 +1626,8 @@ function Colours() {
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Choice, { k: "colours", label: "colours", desc: COLOURS_SAY[colours] ?? COLOURS_SAY.grey, options: [
     ["grey", "grey"],
     ["custom", "custom"],
-    ["matugen", "matugen"]
-  ] }), colours === "custom" && /* @__PURE__ */ React.createElement(Field, { label: "colour", desc: c && !isColour(c) ? "not a colour yet: # and six of 0-9 a-f, like #7aa2f7." : "as #rrggbb. only its hue is taken; how light things are stays." }, /* @__PURE__ */ React.createElement(Prompt, { label: "Your own colour", value: typed, onChange: take, placeholder: "#7aa2f7", maxLength: 7 })), colours === "matugen" && /* @__PURE__ */ React.createElement(Field, { label: "found", desc: found ? "read from the theme file matugen writes." : "matugen writes a small theme file next to discord-rice; switch that file on too. the readme has the lines for matugen's config." }, /* @__PURE__ */ React.createElement("span", { className: "vc-rice-read" }, found ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("i", { style: { background: found[0] } }), found[0], " ", /* @__PURE__ */ React.createElement("i", { style: { background: found[1] } }), found[1]) : "no colours yet: grey until there are")));
+    ["file", "from a tool"]
+  ] }), colours === "custom" && /* @__PURE__ */ React.createElement(Field, { label: "colour", desc: c && !isColour(c) ? "not a colour yet: # and six of 0-9 a-f, like #7aa2f7." : "as #rrggbb. only its hue is taken; how light things are stays." }, /* @__PURE__ */ React.createElement(Prompt, { label: "Your own colour", value: typed, onChange: take, placeholder: "#7aa2f7", maxLength: 7 })), colours === "file" && /* @__PURE__ */ React.createElement(Field, { label: "found", desc: found ? `read from ${COLOURS_FILE2} in the themes folder.` : `the tool writes ${COLOURS_FILE2} into the themes folder; it is read from there, nothing to switch on. the readme has the lines for matugen, and what any other tool has to write.` }, /* @__PURE__ */ React.createElement("span", { className: "vc-rice-read" }, found ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("i", { style: { background: found[0] } }), found[0], " ", /* @__PURE__ */ React.createElement("i", { style: { background: found[1] } }), found[1]) : "no colours yet: grey until there are")));
 }
 function Look() {
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Choice, { k: "font", label: "font", desc: "iosevka is the terminal font the theme is drawn for.", options: [

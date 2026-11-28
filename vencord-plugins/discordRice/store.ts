@@ -12,6 +12,8 @@ import { OptionType } from "@utils/types";
 import { showToast } from "@webpack/common";
 
 export const THEME_FILE = "discord-rice.theme.css";
+// the colours file: what a wallpaper colour tool (matugen, pywal, wallust...) writes into the themes folder
+export const COLOURS_FILE = "discord-rice-colours.theme.css";
 // the online-theme link (Settings → Vencord → Themes → Online Themes), served by jsDelivr from the repo
 export const THEME_LINK = "https://cdn.jsdelivr.net/gh/Plyxen/discord-rice@main/discord-rice.theme.css";
 // this repo's theme file, from wherever it is served (jsDelivr, GitHub's raw files or pages): not another
@@ -101,7 +103,7 @@ export const settings = definePluginSettings({
         options: [
             { label: "Grey", value: "grey", default: true },
             { label: "One colour of your own", value: "custom" },
-            { label: "From matugen", value: "matugen" }
+            { label: "From a wallpaper tool (matugen, pywal, wallust...)", value: "file" }
         ]
     },
     colour: { type: OptionType.STRING, description: "Your own colour, as #rrggbb", default: "", hidden: true },
@@ -328,6 +330,68 @@ function drawSoon(key: string, src: string, mode: string, cell: number, tries: n
     }, 300);
 }
 
+/* ---------------- colours from a file ---------------- */
+
+// The names a colours file may give the two colours, first match wins. The first of each is the theme's
+// own; the rest are what colour tools call them, so that a tool's own output can be used as it is:
+// matugen's and Material You's surface and primary, pywal's and wallust's background and color4
+const TINT_NAMES = ["rice-tint", "tint", "background", "surface"];
+const ACCENT_NAMES = ["rice-accent", "accent", "primary", "color4"];
+
+// One of those colours out of the file's text, as #rrggbb. The file may be CSS (--name: #hex;), JSON
+// ("name": "#hex"), or plain name = #hex lines. The name must be the whole name: "primary" is not found
+// in "on-primary" or "primary_container"
+function colourIn(text: string, names: string[]) {
+    for (const name of names) {
+        const m = new RegExp(`(?<![\\w-])(?:--|\\$|@)?${name}["']?\\s*[:=]\\s*["']?#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])`, "i").exec(text);
+        if (m) return "#" + (m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1].slice(0, 6)).toLowerCase();
+    }
+    return null;
+}
+
+// the tint and the accent in a colours file. One of them alone is used for both; none gives null
+export function coloursIn(text: string): [tint: string, accent: string] | null {
+    const tint = colourIn(text, TINT_NAMES);
+    const accent = colourIn(text, ACCENT_NAMES);
+    const one = tint ?? accent;
+    return one ? [tint ?? one, accent ?? one] : null;
+}
+
+// The two colours in the colours file, while colours are set to come from it. The plugin reads the file
+// itself every few seconds, so it needn't be switched on as a theme and Discord follows a new wallpaper
+let fileColours: [tint: string, accent: string] | null = null;
+let fileTimer: ReturnType<typeof setInterval> | undefined;
+
+async function readColoursFile() {
+    let found: typeof fileColours = null;
+    try {
+        const text = await VencordNative.themes.getThemeData(COLOURS_FILE);
+        if (typeof text === "string") {
+            found = coloursIn(text);
+            // a file with no colour in it may be one the tool is half way through writing: keep what there was
+            if (!found) return;
+        }
+    } catch {
+        // no such file (yet): grey
+    }
+    if (!fileTimer || (found?.[0] === fileColours?.[0] && found?.[1] === fileColours?.[1])) return;
+    fileColours = found;
+    applyStyle(false);
+}
+
+function syncColoursFile() {
+    const on = settings.store.colours === "file";
+    if (on === !!fileTimer) return;
+    if (on) {
+        fileTimer = setInterval(readColoursFile, 3000);
+        readColoursFile();
+    } else {
+        clearInterval(fileTimer);
+        fileTimer = undefined;
+        fileColours = null;
+    }
+}
+
 /* ---------------- theme variables ---------------- */
 
 let styleEl: HTMLStyleElement | null = null;
@@ -339,6 +403,9 @@ export function applyStyle(checkAscii = true) {
         s.archLogo = true;
         s.homeIcon = "discord";
     }
+    // the choice was called "matugen" for the one version that only took matugen's file
+    if ((s.colours as string) === "matugen") s.colours = "file";
+    if (checkAscii) syncColoursFile(); // starts or stops the reading of the colours file, before its colours are used
     const [font, codeFont] = FONTS[s.font] ?? FONTS.iosevka;
     const vars: Record<string, string> = {
         "--hide-nameplates": onOff(s.hideNameplates),
@@ -372,11 +439,12 @@ export function applyStyle(checkAscii = true) {
         styleEl.id = "vc-discord-rice";
     }
     // Colours go on <html>, where the theme makes its colour names. Grey switches off whatever a theme
-    // file sets (the theme's own block, or the file matugen writes); matugen leaves those alone, so they
-    // show; a colour of your own is both the tint and the accent
+    // file sets; a colour of your own is both the tint and the accent; "file" is the two colours read
+    // from the colours file, and until there are any, whatever the theme files say is left alone
     const colour = (s.colour ?? "").trim();
-    const tint = s.colours === "matugen" ? null : s.colours === "custom" && isColour(colour) ? colour : "initial";
-    const root = tint ? `\n:root:root {\n    --rice-tint: ${tint};\n    --rice-accent: ${tint};\n}` : "";
+    const own = s.colours === "custom" && isColour(colour) ? colour : "initial";
+    const pair = s.colours === "file" ? fileColours : [own, own];
+    const root = pair ? `\n:root:root {\n    --rice-tint: ${pair[0]};\n    --rice-accent: ${pair[1]};\n}` : "";
 
     // "html body" outranks the theme's plain "body" block, wherever the two style sheets end up
     styleEl.textContent = `html body {\n${Object.entries(vars).map(([k, v]) => `    ${k}: ${v};`).join("\n")}\n}${root}`;
@@ -402,5 +470,8 @@ export function teardown() {
     asciiKey = "";
     asciiWaits = 0;
     setAsciiUrl(null);
+    clearInterval(fileTimer);
+    fileTimer = undefined;
+    fileColours = null;
     styleEl?.remove();
 }

@@ -10,6 +10,7 @@
 declare const BdApi: any;
 
 export const THEME_FILE = "discord-rice.theme.css";
+const COLOURS_FILE = "discord-rice-colours.theme.css"; // the same name as in the shared store.ts
 
 /** JSX in the shared files compiles to React.createElement */
 export const React = BdApi.React;
@@ -28,6 +29,12 @@ export const VencordNative = {
             } catch {
                 return [];
             }
+        },
+        // The text of the colours file a wallpaper colour tool writes into the themes folder. Like
+        // Vencord's, this fails when there is no such file. Nothing else is read through it
+        async getThemeData(fileName: string) {
+            if (fileName !== COLOURS_FILE) throw new Error("not a file this plugin reads");
+            return String(require("fs").readFileSync(require("path").join(BdApi.Themes.folder, COLOURS_FILE), "utf8"));
         }
     },
     // BetterDiscord takes Discord's content rules away, so any picture link may load

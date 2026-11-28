@@ -18,7 +18,7 @@ import { GuildStore, IconUtils, openModal, SortedGuildStore, useEffect, useReduc
 import type { KeyboardEvent, ReactNode } from "react";
 
 import { MOD } from "./mod";
-import { FONTS, isColour, isOurLink, isPictureLink, resetAll, set, settings, Store, THEME_FILE, THEME_LINK } from "./store";
+import { COLOURS_FILE, FONTS, isColour, isOurLink, isPictureLink, resetAll, set, settings, Store, THEME_FILE, THEME_LINK } from "./store";
 
 type Key = keyof Store;
 
@@ -223,7 +223,7 @@ function Fetch() {
         ["theme", on ? `discord-rice${version ? ` ${version}` : ""}` : "off"],
         ["wm", "tiled, no gaps"],
         ["font", FONTS[s.font]?.[2] ?? "Iosevka"],
-        ["colors", s.colours === "matugen" ? "matugen" : s.colours === "custom" && isColour((s.colour ?? "").trim()) ? s.colour.trim().toLowerCase() : "greyscale"],
+        ["colors", s.colours === "file" ? "from the wallpaper" : s.colours === "custom" && isColour((s.colour ?? "").trim()) ? s.colour.trim().toLowerCase() : "greyscale"],
         ["corners", `${s.corners}px`],
         ["wallpaper", s.asciiWallpaper !== "off" ? `ascii (${s.asciiWallpaper})` : s.wallpaper.trim() ? "custom" : "misty forest"],
         ["folders", String(folders)],
@@ -487,15 +487,15 @@ function Folders() {
 const COLOURS_SAY: Record<string, string> = {
     grey: "the theme as it is made: no colour but status dots, badges and danger.",
     custom: "one colour of your own tints the greys. lines, links, the home logo and buttons get more of it.",
-    matugen: "the colours matugen takes from your wallpaper. discord follows when it changes."
+    file: "the colours a tool takes from your wallpaper: matugen, pywal, wallust and the like. discord follows when they change."
 };
 
-// what the two colours are right now, read from the page: in matugen mode they come from a theme file
+// What the two colours are right now, read from the page. With "from a tool" the plugin puts them there
+// from the colours file (store.ts), a moment after that is picked and again whenever the tool writes the file
 function useRootColours(mode: string) {
     const [found, setFound] = useState<[string, string] | null>(null);
     useEffect(() => {
-        if (mode !== "matugen") return setFound(null);
-        // the theme file may load a moment after the window opens, and matugen may write it again any time
+        if (mode !== "file") return setFound(null);
         const read = () => {
             const cs = getComputedStyle(document.documentElement);
             const tint = cs.getPropertyValue("--rice-tint").trim();
@@ -503,7 +503,7 @@ function useRootColours(mode: string) {
             setFound(was => tint ? (was && was[0] === tint && was[1] === accent ? was : [tint, accent]) : null);
         };
         read();
-        const timer = setInterval(read, 3000);
+        const timer = setInterval(read, 1000);
         return () => clearInterval(timer);
     }, [mode]);
     return found;
@@ -524,17 +524,17 @@ function Colours() {
     return (
         <>
             <Choice k="colours" label="colours" desc={COLOURS_SAY[colours] ?? COLOURS_SAY.grey} options={[
-                ["grey", "grey"], ["custom", "custom"], ["matugen", "matugen"]
+                ["grey", "grey"], ["custom", "custom"], ["file", "from a tool"]
             ]} />
             {colours === "custom" && (
                 <Field label="colour" desc={c && !isColour(c) ? "not a colour yet: # and six of 0-9 a-f, like #7aa2f7." : "as #rrggbb. only its hue is taken; how light things are stays."}>
                     <Prompt label="Your own colour" value={typed} onChange={take} placeholder="#7aa2f7" maxLength={7} />
                 </Field>
             )}
-            {colours === "matugen" && (
+            {colours === "file" && (
                 <Field label="found" desc={found
-                    ? "read from the theme file matugen writes."
-                    : "matugen writes a small theme file next to discord-rice; switch that file on too. the readme has the lines for matugen's config."}>
+                    ? `read from ${COLOURS_FILE} in the themes folder.`
+                    : `the tool writes ${COLOURS_FILE} into the themes folder; it is read from there, nothing to switch on. the readme has the lines for matugen, and what any other tool has to write.`}>
                     <span className="vc-rice-read">
                         {found
                             ? <><i style={{ background: found[0] }} />{found[0]} <i style={{ background: found[1] }} />{found[1]}</>
