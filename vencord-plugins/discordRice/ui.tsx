@@ -18,7 +18,7 @@ import { GuildStore, IconUtils, openModal, SortedGuildStore, useEffect, useReduc
 import type { KeyboardEvent, ReactNode } from "react";
 
 import { MOD } from "./mod";
-import { FONTS, isOurLink, isPictureLink, resetAll, set, settings, Store, THEME_FILE, THEME_LINK } from "./store";
+import { FONTS, isColour, isOurLink, isPictureLink, resetAll, set, settings, Store, THEME_FILE, THEME_LINK } from "./store";
 
 type Key = keyof Store;
 
@@ -223,7 +223,7 @@ function Fetch() {
         ["theme", on ? `discord-rice${version ? ` ${version}` : ""}` : "off"],
         ["wm", "tiled, no gaps"],
         ["font", FONTS[s.font]?.[2] ?? "Iosevka"],
-        ["colors", "greyscale"],
+        ["colors", s.colours === "matugen" ? "matugen" : s.colours === "custom" && isColour((s.colour ?? "").trim()) ? s.colour.trim().toLowerCase() : "greyscale"],
         ["corners", `${s.corners}px`],
         ["wallpaper", s.asciiWallpaper !== "off" ? `ascii (${s.asciiWallpaper})` : s.wallpaper.trim() ? "custom" : "misty forest"],
         ["folders", String(folders)],
@@ -484,6 +484,68 @@ function Folders() {
 
 /* ---------------- the other tabs ---------------- */
 
+const COLOURS_SAY: Record<string, string> = {
+    grey: "the theme as it is made: no colour but status dots, badges and danger.",
+    custom: "one colour of your own tints the greys. lines, links, the home logo and buttons get more of it.",
+    matugen: "the colours matugen takes from your wallpaper. discord follows when it changes."
+};
+
+// what the two colours are right now, read from the page: in matugen mode they come from a theme file
+function useRootColours(mode: string) {
+    const [found, setFound] = useState<[string, string] | null>(null);
+    useEffect(() => {
+        if (mode !== "matugen") return setFound(null);
+        // the theme file may load a moment after the window opens, and matugen may write it again any time
+        const read = () => {
+            const cs = getComputedStyle(document.documentElement);
+            const tint = cs.getPropertyValue("--rice-tint").trim();
+            const accent = cs.getPropertyValue("--rice-accent").trim() || tint;
+            setFound(was => tint ? (was && was[0] === tint && was[1] === accent ? was : [tint, accent]) : null);
+        };
+        read();
+        const timer = setInterval(read, 3000);
+        return () => clearInterval(timer);
+    }, [mode]);
+    return found;
+}
+
+function Colours() {
+    const { colours, colour } = settings.use(["colours", "colour"]);
+    const [typed, setTyped] = useState(colour ?? "");
+    useEffect(() => setTyped(colour ?? ""), [colour]); // "reset defaults" empties it
+    const take = (text: string) => {
+        setTyped(text);
+        const c = text.trim();
+        if (isColour(c) && c !== settings.store.colour) set("colour", c);
+    };
+    const found = useRootColours(colours);
+    const c = typed.trim();
+
+    return (
+        <>
+            <Choice k="colours" label="colours" desc={COLOURS_SAY[colours] ?? COLOURS_SAY.grey} options={[
+                ["grey", "grey"], ["custom", "custom"], ["matugen", "matugen"]
+            ]} />
+            {colours === "custom" && (
+                <Field label="colour" desc={c && !isColour(c) ? "not a colour yet: # and six of 0-9 a-f, like #7aa2f7." : "as #rrggbb. only its hue is taken; how light things are stays."}>
+                    <Prompt label="Your own colour" value={typed} onChange={take} placeholder="#7aa2f7" maxLength={7} />
+                </Field>
+            )}
+            {colours === "matugen" && (
+                <Field label="found" desc={found
+                    ? "read from the theme file matugen writes."
+                    : "matugen writes a small theme file next to discord-rice; switch that file on too. the readme has the lines for matugen's config."}>
+                    <span className="vc-rice-read">
+                        {found
+                            ? <><i style={{ background: found[0] }} />{found[0]} <i style={{ background: found[1] }} />{found[1]}</>
+                            : "no colours yet: grey until there are"}
+                    </span>
+                </Field>
+            )}
+        </>
+    );
+}
+
 function Look() {
     return (
         <>
@@ -491,6 +553,7 @@ function Look() {
                 ["iosevka", "iosevka"], ["discord", "discord's own"]
             ]} />
             <Range k="corners" label="corners" values={[0, 1, 2, 3, 4, 6, 8, 10, 12]} show={v => `${v}px`} desc="avatars and pills stay round." />
+            <Colours />
             <Heading>floating windows</Heading>
             <Check k="glassMenus" label="frosted glass" desc="menus and pickers are see-through with a blur. off makes them solid." />
             <Check k="monoWindowControls" label="grey window dots" desc="instead of red / yellow / green. they light up on hover." />
@@ -499,6 +562,7 @@ function Look() {
 }
 
 const DIM = Array.from({ length: 21 }, (_, i) => i / 20);
+const BLUR = [0, 3, 6, 9, 12, 15, 18, 21, 24];
 
 function Wallpaper() {
     const { wallpaper } = settings.use(["wallpaper"]);
@@ -527,6 +591,7 @@ function Wallpaper() {
                 <Prompt label="Wallpaper link" value={typed} onChange={setTyped} onEnter={takeLink} placeholder="https://i.imgur.com/....jpg" />
             </Field>
             <Range k="wallpaperDim" label="darken" values={DIM} show={v => `${Math.round(v * 100)}%`} desc="raise it if text gets hard to read." />
+            <Range k="wallpaperBlur" label="blur" values={BLUR} show={v => v ? `${v}px` : "off"} desc="blurs the wallpaper, like a see-through terminal on hyprland or niri." />
             <Check k="grain" label="film grain" desc="a little noise over the wallpaper." />
             <Heading>ascii</Heading>
             <Choice k="asciiWallpaper" label="redraw as" desc="draws the wallpaper out of characters." options={[
@@ -567,10 +632,11 @@ function Servers() {
                 ["on", "on"], ["hover", "colour on hover"], ["off", "off"]
             ]} />
             <Choice k="homeIcon" label="home logo" desc="your distro on the home button. discord brings back discord's own." options={[
-                ["arch", "arch"], ["cachyos", "cachyos"], ["debian", "debian"], ["endeavouros", "endeavouros"],
-                ["fedora", "fedora"], ["gentoo", "gentoo"], ["manjaro", "manjaro"], ["mint", "mint"],
-                ["nixos", "nixos"], ["opensuse", "opensuse"], ["popos", "pop!_os"], ["ubuntu", "ubuntu"],
-                ["void", "void"], ["tux", "tux"], ["discord", "discord"]
+                ["arch", "arch"], ["alpine", "alpine"], ["artix", "artix"], ["cachyos", "cachyos"],
+                ["debian", "debian"], ["endeavouros", "endeavouros"], ["fedora", "fedora"], ["garuda", "garuda"],
+                ["gentoo", "gentoo"], ["kali", "kali"], ["manjaro", "manjaro"], ["mint", "mint"],
+                ["nixos", "nixos"], ["nobara", "nobara"], ["opensuse", "opensuse"], ["popos", "pop!_os"],
+                ["ubuntu", "ubuntu"], ["void", "void"], ["zorin", "zorin"], ["tux", "tux"], ["discord", "discord"]
             ]} />
         </>
     );
@@ -578,7 +644,7 @@ function Servers() {
 
 const TABS = [
     { id: "about", lead: "what's running, and a few tips.", Pane: About },
-    { id: "look", lead: "font, corners and floating windows. changes show straight away.", Pane: Look },
+    { id: "look", lead: "font, corners, colours and floating windows. changes show straight away.", Pane: Look },
     { id: "wallpaper", lead: "the picture behind everything.", Pane: Wallpaper },
     { id: "hide", lead: "[x] = hidden. the bell, video call, gift and sticker switches need discord in english.", Pane: Hide },
     { id: "servers", lead: "the server list on the left.", Pane: Servers },

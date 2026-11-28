@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-// The DiscordRice settings, and what they do: theme variables set on <body> from a small style sheet, and
-// the ASCII wallpaper. The settings window (ui.tsx) only reads and writes these.
+// The DiscordRice settings, and what they do: theme variables set on <body> (and the two colours on <html>)
+// from a small style sheet, and the ASCII wallpaper. The settings window (ui.tsx) only reads and writes these.
 
 import { definePluginSettings } from "@api/Settings";
 import { OptionType } from "@utils/types";
@@ -64,18 +64,24 @@ export const settings = definePluginSettings({
         type: OptionType.SELECT, description: "Logo on the home button", hidden: true,
         options: [
             { label: "Arch", value: "arch", default: true },
+            { label: "Alpine", value: "alpine" },
+            { label: "Artix", value: "artix" },
             { label: "CachyOS", value: "cachyos" },
             { label: "Debian", value: "debian" },
             { label: "EndeavourOS", value: "endeavouros" },
             { label: "Fedora", value: "fedora" },
+            { label: "Garuda", value: "garuda" },
             { label: "Gentoo", value: "gentoo" },
+            { label: "Kali", value: "kali" },
             { label: "Manjaro", value: "manjaro" },
             { label: "Linux Mint", value: "mint" },
             { label: "NixOS", value: "nixos" },
+            { label: "Nobara", value: "nobara" },
             { label: "openSUSE", value: "opensuse" },
             { label: "Pop!_OS", value: "popos" },
             { label: "Ubuntu", value: "ubuntu" },
             { label: "Void", value: "void" },
+            { label: "Zorin", value: "zorin" },
             { label: "Tux", value: "tux" },
             { label: "Discord's own", value: "discord" }
         ]
@@ -90,8 +96,18 @@ export const settings = definePluginSettings({
         ]
     },
     corners: { type: OptionType.SLIDER, description: "Corners", markers: [0, 1, 2, 3, 4, 6, 8, 10, 12], default: 3, hidden: true },
+    colours: {
+        type: OptionType.SELECT, description: "Colours", hidden: true,
+        options: [
+            { label: "Grey", value: "grey", default: true },
+            { label: "One colour of your own", value: "custom" },
+            { label: "From matugen", value: "matugen" }
+        ]
+    },
+    colour: { type: OptionType.STRING, description: "Your own colour, as #rrggbb", default: "", hidden: true },
     wallpaper: { type: OptionType.STRING, description: "Wallpaper link", default: "", hidden: true },
     wallpaperDim: { type: OptionType.SLIDER, description: "Wallpaper dim", markers: [0, 0.25, 0.5, 0.75, 1], default: 0.5, hidden: true },
+    wallpaperBlur: { type: OptionType.SLIDER, description: "Wallpaper blur", markers: [0, 6, 12, 18, 24], default: 0, hidden: true },
     asciiWallpaper: {
         type: OptionType.SELECT, description: "ASCII wallpaper", hidden: true,
         options: [
@@ -111,9 +127,12 @@ export const DEFAULTS: Partial<Store> = {
     hideInbox: true, hideNameplates: true, hideQuests: true, hideStoreTabs: true, hideGiftButton: true,
     hideAppsButton: true, hideStickerButton: false, hideNotificationButton: true, hideVideoCallButton: true,
     hideAddServerButton: false, hideDiscoverButton: false, plainFolders: true, monoServerIcons: "off", glassMenus: true,
-    archLogo: true, homeIcon: "arch", monoWindowControls: true, grain: true, font: "iosevka", corners: 3, wallpaper: "",
-    wallpaperDim: 0.5, asciiWallpaper: "off", asciiSize: 10
+    archLogo: true, homeIcon: "arch", monoWindowControls: true, grain: true, font: "iosevka", corners: 3, colours: "grey",
+    colour: "", wallpaper: "", wallpaperDim: 0.5, wallpaperBlur: 0, asciiWallpaper: "off", asciiSize: 10
 };
+
+// a colour as the colours option takes it: #rrggbb, nothing else, since it is written into a style sheet
+export const isColour = (text: string) => /^#[0-9a-f]{6}$/i.test(text);
 
 // a line break inside a CSS string ends it, so those are written as escapes too
 const cssString = (s: string) => `"${s.replace(/["\\]/g, "\\$&").replace(/[\n\r\f]/g, c => `\\${c.charCodeAt(0).toString(16)} `)}"`;
@@ -341,7 +360,8 @@ export function applyStyle(checkAscii = true) {
         "--font": font,
         "--code-font": codeFont,
         "--corners": `${s.corners}px`,
-        "--wallpaper-dim": String(s.wallpaperDim)
+        "--wallpaper-dim": String(s.wallpaperDim),
+        "--wallpaper-blur": `${Number(s.wallpaperBlur) || 0}px`
     };
     const wallpaper = s.wallpaper.trim();
     if (asciiUrl && s.asciiWallpaper !== "off") vars["--wallpaper"] = `url(${cssString(asciiUrl)})`;
@@ -351,8 +371,15 @@ export function applyStyle(checkAscii = true) {
         styleEl = document.createElement("style");
         styleEl.id = "vc-discord-rice";
     }
+    // Colours go on <html>, where the theme makes its colour names. Grey switches off whatever a theme
+    // file sets (the theme's own block, or the file matugen writes); matugen leaves those alone, so they
+    // show; a colour of your own is both the tint and the accent
+    const colour = (s.colour ?? "").trim();
+    const tint = s.colours === "matugen" ? null : s.colours === "custom" && isColour(colour) ? colour : "initial";
+    const root = tint ? `\n:root:root {\n    --rice-tint: ${tint};\n    --rice-accent: ${tint};\n}` : "";
+
     // "html body" outranks the theme's plain "body" block, wherever the two style sheets end up
-    styleEl.textContent = `html body {\n${Object.entries(vars).map(([k, v]) => `    ${k}: ${v};`).join("\n")}\n}`;
+    styleEl.textContent = `html body {\n${Object.entries(vars).map(([k, v]) => `    ${k}: ${v};`).join("\n")}\n}${root}`;
     if (!styleEl.isConnected) document.head.appendChild(styleEl);
 
     if (checkAscii) syncAscii();

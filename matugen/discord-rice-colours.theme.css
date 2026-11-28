@@ -1,0 +1,15 @@
+/**
+ * @name discord-rice colours
+ * @description The two colours matugen took from your wallpaper, for the discord-rice theme. Switch it on next to discord-rice. matugen writes this file again with every wallpaper, so don't edit it: change the template.
+ * @author Pota
+ * @version 1.0.0
+ * @license GPL-3.0-or-later
+ * @source https://github.com/Plyxen/discord-rice
+ */
+
+/* A matugen template. matugen puts your wallpaper's colours where the {{ }} are and writes the result
+   into the themes folder: see "Colours" in the README. surface tints the greys, primary is the accent */
+:root {
+    --rice-tint: {{colors.surface.dark.hex}};
+    --rice-accent: {{colors.primary.dark.hex}};
+}

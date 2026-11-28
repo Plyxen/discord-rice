@@ -2,7 +2,7 @@
  * @name DiscordRice
  * @author Pota
  * @description Settings for the discord-rice theme in one terminal-style window, behind a rice bowl button in the channel header: font, corners, wallpaper, ASCII wallpaper, what to hide, and folder looks.
- * @version 1.2.0
+ * @version 1.3.0
  * @source https://github.com/Plyxen/discord-rice
  * @website https://github.com/Plyxen/discord-rice
  */
@@ -293,18 +293,24 @@ var settings = definePluginSettings({
     hidden: true,
     options: [
       { label: "Arch", value: "arch", default: true },
+      { label: "Alpine", value: "alpine" },
+      { label: "Artix", value: "artix" },
       { label: "CachyOS", value: "cachyos" },
       { label: "Debian", value: "debian" },
       { label: "EndeavourOS", value: "endeavouros" },
       { label: "Fedora", value: "fedora" },
+      { label: "Garuda", value: "garuda" },
       { label: "Gentoo", value: "gentoo" },
+      { label: "Kali", value: "kali" },
       { label: "Manjaro", value: "manjaro" },
       { label: "Linux Mint", value: "mint" },
       { label: "NixOS", value: "nixos" },
+      { label: "Nobara", value: "nobara" },
       { label: "openSUSE", value: "opensuse" },
       { label: "Pop!_OS", value: "popos" },
       { label: "Ubuntu", value: "ubuntu" },
       { label: "Void", value: "void" },
+      { label: "Zorin", value: "zorin" },
       { label: "Tux", value: "tux" },
       { label: "Discord's own", value: "discord" }
     ]
@@ -321,8 +327,20 @@ var settings = definePluginSettings({
     ]
   },
   corners: { type: OptionType.SLIDER, description: "Corners", markers: [0, 1, 2, 3, 4, 6, 8, 10, 12], default: 3, hidden: true },
+  colours: {
+    type: OptionType.SELECT,
+    description: "Colours",
+    hidden: true,
+    options: [
+      { label: "Grey", value: "grey", default: true },
+      { label: "One colour of your own", value: "custom" },
+      { label: "From matugen", value: "matugen" }
+    ]
+  },
+  colour: { type: OptionType.STRING, description: "Your own colour, as #rrggbb", default: "", hidden: true },
   wallpaper: { type: OptionType.STRING, description: "Wallpaper link", default: "", hidden: true },
   wallpaperDim: { type: OptionType.SLIDER, description: "Wallpaper dim", markers: [0, 0.25, 0.5, 0.75, 1], default: 0.5, hidden: true },
+  wallpaperBlur: { type: OptionType.SLIDER, description: "Wallpaper blur", markers: [0, 6, 12, 18, 24], default: 0, hidden: true },
   asciiWallpaper: {
     type: OptionType.SELECT,
     description: "ASCII wallpaper",
@@ -358,11 +376,15 @@ var DEFAULTS = {
   grain: true,
   font: "iosevka",
   corners: 3,
+  colours: "grey",
+  colour: "",
   wallpaper: "",
   wallpaperDim: 0.5,
+  wallpaperBlur: 0,
   asciiWallpaper: "off",
   asciiSize: 10
 };
+var isColour = (text) => /^#[0-9a-f]{6}$/i.test(text);
 var cssString = (s) => `"${s.replace(/["\\]/g, "\\$&").replace(/[\n\r\f]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `)}"`;
 var onOff = (b) => b ? "on" : "off";
 var FONTS = {
@@ -551,7 +573,8 @@ function applyStyle(checkAscii = true) {
     "--font": font,
     "--code-font": codeFont,
     "--corners": `${s.corners}px`,
-    "--wallpaper-dim": String(s.wallpaperDim)
+    "--wallpaper-dim": String(s.wallpaperDim),
+    "--wallpaper-blur": `${Number(s.wallpaperBlur) || 0}px`
   };
   const wallpaper = s.wallpaper.trim();
   if (asciiUrl && s.asciiWallpaper !== "off") vars["--wallpaper"] = `url(${cssString(asciiUrl)})`;
@@ -560,9 +583,16 @@ function applyStyle(checkAscii = true) {
     styleEl = document.createElement("style");
     styleEl.id = "vc-discord-rice";
   }
+  const colour = (s.colour ?? "").trim();
+  const tint = s.colours === "matugen" ? null : s.colours === "custom" && isColour(colour) ? colour : "initial";
+  const root = tint ? `
+:root:root {
+    --rice-tint: ${tint};
+    --rice-accent: ${tint};
+}` : "";
   styleEl.textContent = `html body {
 ${Object.entries(vars).map(([k, v]) => `    ${k}: ${v};`).join("\n")}
-}`;
+}${root}`;
   if (!styleEl.isConnected) document.head.appendChild(styleEl);
   if (checkAscii) syncAscii();
 }
@@ -920,6 +950,19 @@ var style_default = `/* The discord-rice settings window: a floating terminal wi
 }\r
 .vc-rice-input input::placeholder {\r
     color: var(--r-t5);\r
+}\r
+\r
+/* the colours found for "matugen": a small square of each in front of its value */\r
+.vc-rice-read {\r
+    color: var(--r-t4);\r
+}\r
+.vc-rice-read i {\r
+    display: inline-block;\r
+    width: 10px;\r
+    height: 10px;\r
+    margin-right: 6px;\r
+    border: 1px solid var(--r-line);\r
+    vertical-align: -1px;\r
 }\r
 \r
 .vc-rice-btn {\r
@@ -1360,7 +1403,7 @@ function Fetch() {
     ["theme", on ? `discord-rice${version ? ` ${version}` : ""}` : "off"],
     ["wm", "tiled, no gaps"],
     ["font", FONTS[s.font]?.[2] ?? "Iosevka"],
-    ["colors", "greyscale"],
+    ["colors", s.colours === "matugen" ? "matugen" : s.colours === "custom" && isColour((s.colour ?? "").trim()) ? s.colour.trim().toLowerCase() : "greyscale"],
     ["corners", `${s.corners}px`],
     ["wallpaper", s.asciiWallpaper !== "off" ? `ascii (${s.asciiWallpaper})` : s.wallpaper.trim() ? "custom" : "misty forest"],
     ["folders", String(folders)],
@@ -1491,13 +1534,52 @@ function Folders() {
     );
   }));
 }
+var COLOURS_SAY = {
+  grey: "the theme as it is made: no colour but status dots, badges and danger.",
+  custom: "one colour of your own tints the greys. lines, links, the home logo and buttons get more of it.",
+  matugen: "the colours matugen takes from your wallpaper. discord follows when it changes."
+};
+function useRootColours(mode) {
+  const [found, setFound] = useState(null);
+  useEffect(() => {
+    if (mode !== "matugen") return setFound(null);
+    const read = () => {
+      const cs = getComputedStyle(document.documentElement);
+      const tint = cs.getPropertyValue("--rice-tint").trim();
+      const accent = cs.getPropertyValue("--rice-accent").trim() || tint;
+      setFound((was) => tint ? was && was[0] === tint && was[1] === accent ? was : [tint, accent] : null);
+    };
+    read();
+    const timer = setInterval(read, 3e3);
+    return () => clearInterval(timer);
+  }, [mode]);
+  return found;
+}
+function Colours() {
+  const { colours, colour } = settings.use(["colours", "colour"]);
+  const [typed, setTyped] = useState(colour ?? "");
+  useEffect(() => setTyped(colour ?? ""), [colour]);
+  const take = (text) => {
+    setTyped(text);
+    const c2 = text.trim();
+    if (isColour(c2) && c2 !== settings.store.colour) set("colour", c2);
+  };
+  const found = useRootColours(colours);
+  const c = typed.trim();
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Choice, { k: "colours", label: "colours", desc: COLOURS_SAY[colours] ?? COLOURS_SAY.grey, options: [
+    ["grey", "grey"],
+    ["custom", "custom"],
+    ["matugen", "matugen"]
+  ] }), colours === "custom" && /* @__PURE__ */ React.createElement(Field, { label: "colour", desc: c && !isColour(c) ? "not a colour yet: # and six of 0-9 a-f, like #7aa2f7." : "as #rrggbb. only its hue is taken; how light things are stays." }, /* @__PURE__ */ React.createElement(Prompt, { label: "Your own colour", value: typed, onChange: take, placeholder: "#7aa2f7", maxLength: 7 })), colours === "matugen" && /* @__PURE__ */ React.createElement(Field, { label: "found", desc: found ? "read from the theme file matugen writes." : "matugen writes a small theme file next to discord-rice; switch that file on too. the readme has the lines for matugen's config." }, /* @__PURE__ */ React.createElement("span", { className: "vc-rice-read" }, found ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("i", { style: { background: found[0] } }), found[0], " ", /* @__PURE__ */ React.createElement("i", { style: { background: found[1] } }), found[1]) : "no colours yet: grey until there are")));
+}
 function Look() {
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Choice, { k: "font", label: "font", desc: "iosevka is the terminal font the theme is drawn for.", options: [
     ["iosevka", "iosevka"],
     ["discord", "discord's own"]
-  ] }), /* @__PURE__ */ React.createElement(Range, { k: "corners", label: "corners", values: [0, 1, 2, 3, 4, 6, 8, 10, 12], show: (v) => `${v}px`, desc: "avatars and pills stay round." }), /* @__PURE__ */ React.createElement(Heading, null, "floating windows"), /* @__PURE__ */ React.createElement(Check, { k: "glassMenus", label: "frosted glass", desc: "menus and pickers are see-through with a blur. off makes them solid." }), /* @__PURE__ */ React.createElement(Check, { k: "monoWindowControls", label: "grey window dots", desc: "instead of red / yellow / green. they light up on hover." }));
+  ] }), /* @__PURE__ */ React.createElement(Range, { k: "corners", label: "corners", values: [0, 1, 2, 3, 4, 6, 8, 10, 12], show: (v) => `${v}px`, desc: "avatars and pills stay round." }), /* @__PURE__ */ React.createElement(Colours, null), /* @__PURE__ */ React.createElement(Heading, null, "floating windows"), /* @__PURE__ */ React.createElement(Check, { k: "glassMenus", label: "frosted glass", desc: "menus and pickers are see-through with a blur. off makes them solid." }), /* @__PURE__ */ React.createElement(Check, { k: "monoWindowControls", label: "grey window dots", desc: "instead of red / yellow / green. they light up on hover." }));
 }
 var DIM = Array.from({ length: 21 }, (_, i) => i / 20);
+var BLUR = [0, 3, 6, 9, 12, 15, 18, 21, 24];
 function Wallpaper() {
   const { wallpaper } = settings.use(["wallpaper"]);
   const [typed, setTyped] = useState(wallpaper);
@@ -1514,7 +1596,7 @@ function Wallpaper() {
   }, [typed]);
   useEffect(() => takeLink, []);
   const link = typed.trim();
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Field, { label: "image", desc: link && !isPictureLink(link) ? "not a whole link yet: it starts with https:// and ends in the picture's name." : "a link to any picture: imgur, i.pinimg.com, github.io, raw.githubusercontent.com. empty = the misty forest." }, /* @__PURE__ */ React.createElement(Prompt, { label: "Wallpaper link", value: typed, onChange: setTyped, onEnter: takeLink, placeholder: "https://i.imgur.com/....jpg" })), /* @__PURE__ */ React.createElement(Range, { k: "wallpaperDim", label: "darken", values: DIM, show: (v) => `${Math.round(v * 100)}%`, desc: "raise it if text gets hard to read." }), /* @__PURE__ */ React.createElement(Check, { k: "grain", label: "film grain", desc: "a little noise over the wallpaper." }), /* @__PURE__ */ React.createElement(Heading, null, "ascii"), /* @__PURE__ */ React.createElement(Choice, { k: "asciiWallpaper", label: "redraw as", desc: "draws the wallpaper out of characters.", options: [
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Field, { label: "image", desc: link && !isPictureLink(link) ? "not a whole link yet: it starts with https:// and ends in the picture's name." : "a link to any picture: imgur, i.pinimg.com, github.io, raw.githubusercontent.com. empty = the misty forest." }, /* @__PURE__ */ React.createElement(Prompt, { label: "Wallpaper link", value: typed, onChange: setTyped, onEnter: takeLink, placeholder: "https://i.imgur.com/....jpg" })), /* @__PURE__ */ React.createElement(Range, { k: "wallpaperDim", label: "darken", values: DIM, show: (v) => `${Math.round(v * 100)}%`, desc: "raise it if text gets hard to read." }), /* @__PURE__ */ React.createElement(Range, { k: "wallpaperBlur", label: "blur", values: BLUR, show: (v) => v ? `${v}px` : "off", desc: "blurs the wallpaper, like a see-through terminal on hyprland or niri." }), /* @__PURE__ */ React.createElement(Check, { k: "grain", label: "film grain", desc: "a little noise over the wallpaper." }), /* @__PURE__ */ React.createElement(Heading, null, "ascii"), /* @__PURE__ */ React.createElement(Choice, { k: "asciiWallpaper", label: "redraw as", desc: "draws the wallpaper out of characters.", options: [
     ["off", "off"],
     ["ramp", ".:-=+*#%@"],
     ["digits", "0-9"],
@@ -1531,25 +1613,31 @@ function Servers() {
     ["off", "off"]
   ] }), /* @__PURE__ */ React.createElement(Choice, { k: "homeIcon", label: "home logo", desc: "your distro on the home button. discord brings back discord's own.", options: [
     ["arch", "arch"],
+    ["alpine", "alpine"],
+    ["artix", "artix"],
     ["cachyos", "cachyos"],
     ["debian", "debian"],
     ["endeavouros", "endeavouros"],
     ["fedora", "fedora"],
+    ["garuda", "garuda"],
     ["gentoo", "gentoo"],
+    ["kali", "kali"],
     ["manjaro", "manjaro"],
     ["mint", "mint"],
     ["nixos", "nixos"],
+    ["nobara", "nobara"],
     ["opensuse", "opensuse"],
     ["popos", "pop!_os"],
     ["ubuntu", "ubuntu"],
     ["void", "void"],
+    ["zorin", "zorin"],
     ["tux", "tux"],
     ["discord", "discord"]
   ] }));
 }
 var TABS = [
   { id: "about", lead: "what's running, and a few tips.", Pane: About },
-  { id: "look", lead: "font, corners and floating windows. changes show straight away.", Pane: Look },
+  { id: "look", lead: "font, corners, colours and floating windows. changes show straight away.", Pane: Look },
   { id: "wallpaper", lead: "the picture behind everything.", Pane: Wallpaper },
   { id: "hide", lead: "[x] = hidden. the bell, video call, gift and sticker switches need discord in english.", Pane: Hide },
   { id: "servers", lead: "the server list on the left.", Pane: Servers },

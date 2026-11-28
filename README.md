@@ -10,6 +10,7 @@ Discord made to look like a tiling-WM Linux rice: a theme and a few small plugin
 
 - **Tiled, no gaps.** One misty wallpaper behind the whole window, with the columns split by 1px lines. No floating panels, boxes or shadows, and no top bar. Calls show the wallpaper behind the tiles too, instead of black.
 - **Greyscale.** Made to sit on a black-and-white desktop. Only status dots, unread badges and red "danger" buttons keep a muted colour. Server icons and folders keep their own colours, unless you switch **b/w icons** on.
+- **Or tinted.** The greys can take a colour: one of your own, or the ones [matugen](https://github.com/InioX/matugen) takes from your wallpaper, followed live. See [Colours](#colours).
 - **Terminal touches.** Iosevka everywhere, and the chat bar is a `❯` prompt whose line lights up while you type. The selected channel is a solid bar like ranger's cursor (a faint tint for the voice channel you're in), categories are bold like directories in `ls`, and message times sit in `[brackets]`.
 - **Menus like rofi.** Right-click menus, the emoji/GIF picker and other popouts are dark frosted glass with a thin border.
 - **Dialogs like a terminal window.** Invite, create-channel and "are you sure?" dialogs look like the discord-rice settings window: a title bar with a line under it, a small close button, a line above the buttons, and the same glass as the menus.
@@ -98,6 +99,7 @@ Without the plugin, every option is a CSS variable at the top of the theme file.
 | --- | --- | --- |
 | `--wallpaper` | misty forest | Any image, e.g. `url('https://i.imgur.com/....jpg')`. imgur, Pinterest (`i.pinimg.com`), github.io and raw.githubusercontent.com links work. |
 | `--wallpaper-dim` | `0.5` | How dark the wallpaper is, from 0 to 1. Raise it if text is hard to read. |
+| `--wallpaper-blur` | `0px` | Blurs the wallpaper, for the look of a see-through terminal on a blurring compositor such as Hyprland or niri. `12px` is a good start. |
 | `--grain` | `on` | Film grain over the wallpaper. |
 | `--font` | `'Iosevka'` | `''` for Discord's own. `--code-font` is the same for code blocks. |
 | `--corners` | `3px` | Corner size. `0px` for dead sharp. Avatars and pills stay round. |
@@ -114,7 +116,7 @@ Without the plugin, every option is a CSS variable at the top of the theme file.
 | `--hide-video-call-button` | `on` | The camera in the DM header. The voice call button stays, and you can turn your camera on once in the call. |
 | `--hide-add-server-button` | `off` | The + under your servers. Hidden, an invite link still joins a server, but nothing creates one. |
 | `--hide-discover-button` | `off` | The compass under your servers. |
-| `--home-icon` | `arch` | Your distro's logo on the home button: `arch`, `cachyos`, `debian`, `endeavouros`, `fedora`, `gentoo`, `manjaro`, `mint`, `nixos`, `opensuse`, `popos`, `ubuntu`, `void`, or `tux` for any Linux. `discord` brings back Discord's logo. |
+| `--home-icon` | `arch` | Your distro's logo on the home button: `alpine`, `arch`, `artix`, `cachyos`, `debian`, `endeavouros`, `fedora`, `garuda`, `gentoo`, `kali`, `manjaro`, `mint`, `nixos`, `nobara`, `opensuse`, `popos`, `ubuntu`, `void`, `zorin`, or `tux` for any Linux. `discord` brings back Discord's logo. |
 | `--mono-window-controls` | `on` | Grey window dots instead of red / yellow / green. `--dot-size` is their size. |
 | `--corner-room` | `168px` | Room kept free at the right end of the channel header, where the inbox, plugin buttons and window dots sit now that there is no top bar (in the `:root` block). It is room for two buttons; the theme adds 40px by itself for each further one, such as Discord's "update ready" arrow or a plugin's button. |
 | `--line`, `--line-focus`, `--float-border` | faint / light grey | The lines between panes, the chat bar's line while typing, and the border around menus (in the `:root` block). |
@@ -124,6 +126,30 @@ Without the plugin, every option is a CSS variable at the top of the theme file.
 The rest of the `:root` block is the colours: text, the see-through layers and solid surfaces, the light greys that stand in for Discord's blurple, and the muted status colours, each with a comment saying where it shows up.
 
 The wallpaper is embedded in the theme (the long line at the bottom), so it needs no hosting. `background.jpg` is the same image, at only 736×414, so for a sharper look point `--wallpaper` at a bigger copy.
+
+### Colours
+
+The theme is grey, and stays grey until you give it a colour. **colours** on the look tab of the discord-rice window has three choices:
+
+- **grey**, as the theme is made.
+- **custom** takes one colour, typed as `#rrggbb`.
+- **matugen** takes the colours [matugen](https://github.com/InioX/matugen) makes from your wallpaper.
+
+Text, menus and dialogs get a little of the colour. The lines between the panes, the borders of menus, links, the home logo, the selection bars and the light buttons get more. How light each thing is stays as it is in grey, so text reads as well as before. Status dots, badges and "danger" keep their own colours.
+
+Without the plugin, the two colours are CSS variables on `:root` (not on `body`, like the options above): `:root { --rice-tint: #7aa2f7; --rice-accent: #7aa2f7; }` in the mod's CSS box. `--rice-tint` is for the greys and `--rice-accent` for the parts that get more; with only the tint set, the accent is the same colour.
+
+For matugen, save [`matugen/discord-rice-colours.theme.css`](matugen/discord-rice-colours.theme.css) from this repo, and add it to matugen's `config.toml` as a template that is written into the themes folder, next to the theme. With Vencord on Linux:
+
+```toml
+[templates.discord-rice]
+input_path = '~/.config/matugen/templates/discord-rice-colours.theme.css'
+output_path = '~/.config/Vencord/themes/discord-rice-colours.theme.css'
+```
+
+The themes folder is `~/.config/vesktop/themes` for Vesktop, `~/.config/BetterDiscord/themes` for BetterDiscord, and under `~/.var/app/com.discordapp.Discord/config/` for Discord from Flatpak. Run matugen once, then switch **discord-rice colours** on in the themes list, next to discord-rice, and pick **matugen** in the discord-rice window (without the plugin, switching the file on is enough). Vencord and BetterDiscord read a theme file again when it changes, so Discord follows a new wallpaper without a restart.
+
+The template takes `surface` for the tint and `primary` for the accent. For other colours, change the two names in your copy.
 
 ## The plugins
 
@@ -194,8 +220,8 @@ After changing a plugin yourself, copy it in again, run `pnpm build`, and restar
 | Tab | What's in it |
 | --- | --- |
 | about | A neofetch-style summary (your name `@discord`, the theme and its version, font, corners, wallpaper, folders, plugins and a colour row), **check for updates** with what the last check found, the **theme** switch, which plugins are on, and tips. |
-| look | Font, corners, gaps, frosted-glass menus and grey window dots. |
-| wallpaper | The wallpaper link, how dark it is, film grain, and the ASCII wallpaper. |
+| look | Font, corners, [colours](#colours), frosted-glass menus and grey window dots. |
+| wallpaper | The wallpaper link, how dark it is, blur, film grain, and the ASCII wallpaper. |
 | hide | The inbox button, notification bell, video call button, chat bar buttons, nameplates, quests and store tabs. |
 | servers | Plain folders, black-and-white icons and the home button's logo (Arch, or another distro's). |
 | folders | Every server folder with its look. Open one to pick an ASCII or icon preset, type your own text, or set a picture from a link or a file. Needs FolderPictures. |

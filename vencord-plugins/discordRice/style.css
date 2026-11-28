@@ -337,6 +337,19 @@
     color: var(--r-t5);
 }
 
+/* the colours found for "matugen": a small square of each in front of its value */
+.vc-rice-read {
+    color: var(--r-t4);
+}
+.vc-rice-read i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border: 1px solid var(--r-line);
+    vertical-align: -1px;
+}
+
 .vc-rice-btn {
     padding: 1px 10px;
     border: 1px solid var(--r-line);
