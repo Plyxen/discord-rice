@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description Linux-rice Discord: misty wallpaper, tiled panes split by thin lines, Iosevka, greyscale, plain folders, no top bar, no store or quest clutter.
  * @author Pota
- * @version 4.4.0
+ * @version 4.4.1
  * @license GPL-3.0-or-later
  * @source https://github.com/Plyxen/discord-rice
  */
@@ -566,9 +566,14 @@ body,
 
 /* no title bar. Discord's window is a grid with a title bar row on top. That row is 0 high here
    (--custom-app-top-bar-height above), and the bar itself floats over the right end of the channel header,
-   carrying only what is still wanted from it: the inbox and plugin buttons, and the window buttons */
+   carrying only what is still wanted from it: the inbox and plugin buttons, and the window buttons.
+   The grid lines place it under a notice (a banner across the top, such as a Nitro offer or "update
+   ready"), when there is one. At the very top it lay over the notice's own close button, so the banner
+   could not be closed and the window buttons were hard to see on it */
 .bar_3zSH5d /* title bar */ {
     position: absolute;
+    grid-row: noticeEnd / end;
+    grid-column: start / end;
     top: 0;
     inset-inline-end: 0;
     z-index: 101;
@@ -581,6 +586,13 @@ body,
 .bar_3zSH5d > :is(.title_3zSH5d, .leading_3zSH5d) /* window title, back and forward arrows */,
 .trailing_3zSH5d > a /* help */ {
     display: none;
+}
+/* the Nitro offer banner is a pink-to-blue gradient in Discord. Plain here, like the rest: the wallpaper
+   shows through and a line closes it off. Its text and its close button are light already */
+.notice_6g5Jai {
+    background: none;
+    border-radius: 0;
+    box-shadow: inset 0 -1px 0 var(--line);
 }
 /* the buttons parked there are the size and colour of the channel header's own */
 .trailing_3zSH5d {
