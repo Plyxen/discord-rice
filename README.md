@@ -302,6 +302,24 @@ The presets come in pairs, the same name as ASCII and as an icon:
 
 `riceUpdater.desktop` is the plugin behind [Updates](#updates). Its settings (**Settings → Vencord → Plugins → RiceUpdater**) have the three ways to handle an update, a line saying what the last check found, and **Check now** and **Replace my changes** buttons. The same line and buttons are on the about tab of the discord-rice window. It only looks after the theme file (if you use one) and the plugin folders that come from this repo; other user plugins you have are not touched.
 
+## Discord Phoenix
+
+Phoenix is Discord's rebuilt app, in early access for Nitro members since December 2026. It is a native program, not a web page, so the theme, Vencord, BetterDiscord and the plugins above **do not load in it**. To keep the rice, switch back to the old app in Phoenix's settings (it is per device, and you can switch again later).
+
+The [`phoenix`](phoenix) folder holds a first, **untested** version of the look for Phoenix. It needs [Sunbird](https://github.com/sunbird-tools/sunbird), a third-party mod for Phoenix, and it is much less than the rice: a Phoenix theme can set colours, corners and a background, and cannot move or hide anything.
+
+| File | What it does |
+| --- | --- |
+| `discord-rice.theme.css` | The greyscale colours, small corners, and the dimmed wallpaper with grain. Accent, corner size, dim, blur and grain are settings in Sunbird's Themes tab. |
+| `discord-rice-wallpaper.jpg` | The wallpaper. Replace it with any PNG or JPEG of the same name. |
+| `discord-rice.js` | A Sunbird plugin: the font, and Nitro, Shop, Quests and the gift button hidden. It asks for no permissions. |
+
+Put the first two in Sunbird's themes folder (**open themes folder** in its Themes tab) and pick the theme there. The wallpaper also needs Sunbird's `shader-background` plugin; without it the theme is plain dark grey. Install the plugin with **install a plugin from a file** in Sunbird's settings.
+
+What is not there: no title bar or window dots, the home logos, glass menus, folder looks, the settings window, the ASCII wallpaper, colours from a wallpaper tool, and most of the hide options.
+
+Before you install Sunbird, know what it is: its launcher loads code into Discord and downloads the newest version of that code on every start, without a signature check, and like any client mod it is against Discord's terms. These files were written from Sunbird's source as it was on 12 December 2026 and have never been run in Phoenix, so expect things to be off. Reports are welcome.
+
 ## Known limits
 
 - The **notification bell**, **video call**, **sticker button** and **gift button** switches, and the hiding of the greyed-out DM profile button, find those buttons by their English labels, so they do nothing when Discord is set to another language. Everything else works in any language.

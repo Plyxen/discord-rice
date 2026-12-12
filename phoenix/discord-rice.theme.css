@@ -1,0 +1,108 @@
+/**
+ * @name discord-rice
+ * @description The discord-rice look on Discord Phoenix, through Sunbird: greyscale, small corners and a dimmed wallpaper. Colours, corners and wallpaper only: a Phoenix theme cannot move or hide anything.
+ * @author Plyxen
+ * @version 0.1.0
+ * @source https://github.com/Plyxen/discord-rice
+ * @mode dark
+ * @image discord-rice-wallpaper.jpg
+ * @param accent color #d6d6d6 Accent
+ * @param corners number 0.4 0..1 Corner size (1 is Discord's own)
+ * @param dim number 0.5 0..1 Wallpaper dim
+ * @param blur number 0 0..24 Wallpaper blur
+ * @param grain switch on Film grain
+ */
+
+/* EXPERIMENTAL AND UNTESTED. Written from Sunbird's source (github.com/sunbird-tools/sunbird, read on
+   2026-12-12), never run in Discord Phoenix. Sunbird is a third-party mod for Phoenix; this file does
+   nothing in the old Discord, in Vencord or in BetterDiscord, which use discord-rice.theme.css.
+
+   What Sunbird reads from a theme file:
+   - custom properties on :root (and .theme-dark / .theme-light), as hex, rgb() or hsl() colours. It
+     turns the eight names below into Discord's whole colour table. Rules for parts of the window are
+     ignored, so there is no layout, no hiding and no font here: fonts and hiding are in
+     discord-rice.js, the plugin next to this file
+   - --radius-scale, one factor for every corner
+   - the "@param" lines above, which show as settings in Sunbird's Themes tab
+   - "@image" and the "@shader background" block at the bottom, drawn behind the window by Sunbird's
+     shader-background plugin. Without that plugin Sunbird makes the surfaces solid, and this is a plain
+     dark grey theme
+
+   The wallpaper is discord-rice-wallpaper.jpg, in the themes folder next to this file. Put any PNG or
+   JPEG there under that name for another one. */
+
+:root {
+    /* surfaces: see-through, so the wallpaper shows. The grey in them is what Sunbird falls back to
+       when no wallpaper is drawn (the old theme's --panel and --popup) */
+    --bg-primary: #14141400; /* chat */
+    --bg-secondary: #14141414; /* channel list */
+    --bg-tertiary: #14141429; /* server list, and the base under everything */
+    --bg-elevated: #1c1c1cf2; /* menus, popouts, dialogs */
+    --channeltextarea-background: #ffffff0a; /* chat bar */
+
+    /* text: the old theme's --fg and --fg-dim */
+    --text-normal: #d6d6d6;
+    --text-muted: #a3a3a3;
+
+    /* lines and the accent: buttons, links, pings, focus rings */
+    --ui-border-color: #ffffff1f;
+    --accent-color: var(--param-accent);
+
+    /* hover and selection. Sunbird derives these from the chat surface, which is see-through here, so
+       they are set outright, as faint white */
+    --background-mod-subtle: #ffffff0f;
+    --background-mod-normal: #ffffff1a;
+    --background-mod-strong: #ffffff29;
+    --background-modifier-hover: #ffffff0f;
+    --background-modifier-active: #ffffff1a;
+    --background-modifier-selected: #ffffff24;
+
+    /* corners. 0.4 of Discord's 8px is about the old theme's 3px. If avatars or pills stop being round,
+       raise "Corner size" in the Themes tab: 1 is Discord's own */
+    --radius-scale: var(--param-corners);
+}
+
+/* the wallpaper, as the old theme draws it: the picture covering the window, shaded where the misty sky
+   is brightest, dimmed, with a little film grain. No quotes or apostrophes inside this block: Sunbird's
+   CSS reader would take them for the start of a string */
+@shader background {
+fn rice_noise(p: vec2f) -> f32 {
+   var q = fract(vec3f(p.x, p.y, p.x) * 0.1031);
+   q = q + dot(q, vec3f(q.y, q.z, q.x) + 33.33);
+   return fract((q.x + q.y) * q.z);
+}
+
+fn rice_picture(pos: vec2f) -> vec3f {
+   let uv = sunbird_cover(pos);
+   let radius = sunbird.param.blur * sunbird.scale;
+   if (radius < 0.5) {
+      return sunbird_image(uv).rgb;
+   }
+   // how far one window pixel is in the picture, then two rings of six samples around the middle
+   let size = sunbird_image_size();
+   let step = 1.0 / (size * max(sunbird.resolution.x / size.x, sunbird.resolution.y / size.y));
+   var sum = sunbird_image(uv).rgb;
+   for (var i = 0; i < 6; i++) {
+      let a = f32(i) * 1.0471976;
+      let near = vec2f(cos(a), sin(a)) * radius * 0.5;
+      let far = vec2f(cos(a + 0.5235988), sin(a + 0.5235988)) * radius;
+      sum = sum + sunbird_image(uv + near * step).rgb + sunbird_image(uv + far * step).rgb;
+   }
+   return sum / 13.0;
+}
+
+@fragment
+fn main(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+   let p = pos.xy / sunbird.resolution;
+   var color = rice_picture(pos.xy);
+
+   // shade: darker around the top right, then towards the edges
+   let sky = 0.4 * (1.0 - clamp(length((p - vec2f(0.7, 0.0)) / vec2f(0.6, 0.8)), 0.0, 1.0));
+   let edge = 0.45 * clamp((length((p - vec2f(0.6, 0.4)) / 0.8485281) - 0.35) / 0.65, 0.0, 1.0);
+   color = color * (1.0 - sky) * (1.0 - edge) * (1.0 - sunbird.param.dim);
+
+   // grain: the same for a pixel every frame, so it does not flicker
+   let grain = (rice_noise(floor(pos.xy / sunbird.scale)) - 0.5) * 0.035 * sunbird.param.grain;
+   return vec4f(clamp(color + grain, vec3f(0.0), vec3f(1.0)), 1.0);
+}
+}
