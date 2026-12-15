@@ -108,6 +108,7 @@ Without the plugin, every option is a CSS variable at the top of the theme file.
 | `--glass-menus` | `on` | Frosted-glass menus, pickers and dialogs. `off` makes them solid. The tint and blur are `--float-tint` and `--float-blur` (in the `:root` block). |
 | `--hide-quests` | `on` | The quest card above your user panel, and quest embeds in chat. |
 | `--hide-nameplates` | `on` | The picture strips behind names in the member list, DM list and user panel. Shop and settings previews stay. |
+| `--hide-clips-status` | `on` | The "Clips Off" / "Clips On" line under a game's name, above your user panel. The switch is still in Settings > Clips. |
 | `--hide-store-tabs` | `on` | Nitro Home, Shop and Quests in the DM list. |
 | `--hide-gift-button` | `on` | Gift button in the chat bar. |
 | `--hide-apps-button` | `on` | Apps / activities button in the chat bar. |

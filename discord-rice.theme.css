@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description Linux-rice Discord: misty wallpaper, tiled panes split by thin lines, Iosevka, greyscale, plain folders, no top bar, no store or quest clutter.
  * @author Pota
- * @version 4.4.1
+ * @version 4.4.2
  * @license GPL-3.0-or-later
  * @source https://github.com/Plyxen/discord-rice
  */
@@ -45,6 +45,7 @@ body {
     --hide-store-tabs: on; /* Nitro Home, Shop and Quests at the top of the DM list */
     --hide-quests: on; /* the quest card above your user panel, and quest embeds in chat */
     --hide-nameplates: on; /* the picture strips behind names in the member list, DM list and user panel */
+    --hide-clips-status: on; /* the "Clips Off" / "Clips On" line under a game's name, above your user panel */
     --hide-gift-button: on; /* gift button in the chat bar */
     --hide-apps-button: on; /* apps / activities launcher in the chat bar */
     --hide-sticker-button: off; /* sticker button in the chat bar */
@@ -1364,6 +1365,16 @@ body .videoControls_qOjco6 > * {
     .container_AFi54G:not(:has(:is(.preview_AFi54G, .mini_preview_AFi54G))),
     :is(aside, nav, [class*='membersWrap_'], [class*='members_'], [class*='panels_']) :is(img, video)[src*='collectibles/nameplates'] {
         display: none !important;
+    }
+}
+
+/* the "Clips Off" / "Clips On" line under the name of the game you are playing, in the box above the user
+   panel (and the "clip with <keys>" hint some builds show in its place). The switch itself is still in
+   Settings > Clips. Exact names first; the [class*] ones are a fallback for when those change */
+@container style(--hide-clips-status: on) {
+    :is(.clipsModeContainer_OAv3mC, .clipKeybindHint_OAv3mC),
+    [class*='panels_'] :is([class*='clipsModeContainer_'], [class*='clipKeybindHint_']) {
+        display: none;
     }
 }
 

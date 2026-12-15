@@ -42,6 +42,7 @@ export const settings = definePluginSettings({
     hideInbox: { type: OptionType.BOOLEAN, description: "Hide the inbox button", default: true, hidden: true },
     hideNameplates: { type: OptionType.BOOLEAN, description: "Hide nameplates", default: true, hidden: true },
     hideQuests: { type: OptionType.BOOLEAN, description: "Hide quests", default: true, hidden: true },
+    hideClipsStatus: { type: OptionType.BOOLEAN, description: "Hide the clips line under a game's name", default: true, hidden: true },
     hideStoreTabs: { type: OptionType.BOOLEAN, description: "Hide Nitro / Shop / Quests tabs", default: true, hidden: true },
     hideGiftButton: { type: OptionType.BOOLEAN, description: "Hide the gift button", default: true, hidden: true },
     hideAppsButton: { type: OptionType.BOOLEAN, description: "Hide the apps button", default: true, hidden: true },
@@ -128,7 +129,7 @@ export type Store = typeof settings.store;
 export const DEFAULTS: Partial<Store> = {
     hideInbox: true, hideNameplates: true, hideQuests: true, hideStoreTabs: true, hideGiftButton: true,
     hideAppsButton: true, hideStickerButton: false, hideNotificationButton: true, hideVideoCallButton: true,
-    hideAddServerButton: false, hideDiscoverButton: false, plainFolders: true, monoServerIcons: "off", glassMenus: true,
+    hideClipsStatus: true, hideAddServerButton: false, hideDiscoverButton: false, plainFolders: true, monoServerIcons: "off", glassMenus: true,
     archLogo: true, homeIcon: "arch", monoWindowControls: true, grain: true, font: "iosevka", corners: 3, colours: "grey",
     colour: "", wallpaper: "", wallpaperDim: 0.5, wallpaperBlur: 0, asciiWallpaper: "off", asciiSize: 10
 };
@@ -410,6 +411,7 @@ export function applyStyle(checkAscii = true) {
     const vars: Record<string, string> = {
         "--hide-nameplates": onOff(s.hideNameplates),
         "--hide-quests": onOff(s.hideQuests),
+        "--hide-clips-status": onOff(s.hideClipsStatus),
         "--hide-store-tabs": onOff(s.hideStoreTabs),
         "--hide-gift-button": onOff(s.hideGiftButton),
         "--hide-apps-button": onOff(s.hideAppsButton),

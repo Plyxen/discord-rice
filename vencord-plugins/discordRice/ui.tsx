@@ -617,6 +617,8 @@ function Hide() {
             <Check k="hideNameplates" label="nameplates" desc="picture strips behind names in the member list, DM list and user panel." />
             <Check k="hideQuests" label="quests" desc="the card above your user panel, and quest embeds in chat." />
             <Check k="hideStoreTabs" label="nitro, shop, quests tabs" desc="the rows at the top of the DM list." />
+            <Heading>user panel</Heading>
+            <Check k="hideClipsStatus" label="clips line" desc="the clips off / clips on line under the game you are playing. settings > clips still has the switch." />
             <Heading>server list</Heading>
             <Check k="hideAddServerButton" label="add a server button" desc="the + under your servers. invite links still work; untick to create a server." />
             <Check k="hideDiscoverButton" label="discover button" desc="the compass under your servers." />
