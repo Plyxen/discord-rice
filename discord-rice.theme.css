@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description Linux-rice Discord: misty wallpaper, tiled panes split by thin lines, Iosevka, greyscale, plain folders, no top bar, no store or quest clutter.
  * @author Pota
- * @version 4.4.2
+ * @version 4.4.3
  * @license GPL-3.0-or-later
  * @source https://github.com/Plyxen/discord-rice
  */
@@ -175,6 +175,8 @@ body {
     --idle: var(--yellow);
     --dnd: var(--red);
     --streaming: var(--purple);
+    --speaking: oklch(82% 0.19 148); /* the ring around whoever is talking. Brighter than --online on purpose,
+                                        so it still shows on a light call tile */
     --offline: var(--fg-faint);
 
     /* messages that ping you: a faint grey band that fades out to the right */
@@ -481,7 +483,7 @@ body {
     --status-online: var(--online);
     --status-positive: var(--online);
     --status-positive-background: var(--online);
-    --status-speaking: var(--online);
+    --status-speaking: var(--speaking);
     --text-status-online: var(--online);
     --icon-status-idle: var(--idle);
     --status-warning: var(--idle);
@@ -1250,6 +1252,12 @@ body {
 [class*='baseLayer_']
     :is(.wrapper_hbKzX7, .callContainer_hbKzX7, .callContainer_hbKzX7 > [class*='root_'], .callContainer_DwQMm_, [class*='callContainer_']) {
     background: transparent !important;
+}
+/* the ring around a call tile while someone talks: Discord draws it from script as a band of
+   --status-speaking with a thin --background-base-lower line inside. The glass above makes that line
+   transparent, so put a dark one back here: a bright ring with a dark edge shows on light and dark tiles */
+:is(.border_7NOr2f, [class*='tile_'] > [class*='border_']) {
+    --background-base-lower: hsla(0, 0%, 0%, 0.55);
 }
 /* and the dark fades Discord lays over the top and bottom of a call while you hover it */
 [class*='callContainer_'] :is(.gradientContainer_rTsZa_, [class*='gradientContainer_']) {
