@@ -2,12 +2,12 @@
  * @name discord-rice
  * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter.
  * @author Plyxen
- * @version 0.4.0
+ * @version 0.5.0
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
  * @param accent color #d6d6d6 Accent
- * @param corners number 0.4 0..1 Corner size (1 is Discord's own)
+ * @param corners number 0.375 0..1.5 Corner size (1 is Discord's own)
  * @param dim number 0.5 0..1 Wallpaper dim
  * @param blur number 0 0..24 Wallpaper blur
  * @param grain switch on Film grain
@@ -17,7 +17,8 @@
  * @param gift select none|show Gift button in the chat bar
  * @param apps select none|show Apps button in the chat bar
  * @param sticker select show|none Sticker button in the chat bar
- * @param store select none|show Nitro, Shop and Quests in the DM list, and the quest bar
+ * @param store select none|show Nitro, Shop and Quests in the DM list
+ * @param questbar select none|show Quest bar above your name
  * @param addserver select show|none Add a server button
  * @param discover select show|none Discover button
  */
@@ -36,7 +37,11 @@
    - fonts/Iosevka-Regular.ttf and fonts/Iosevka-SemiBold.ttf. Without them Discord keeps its own font
 
    The "@param" lines above are the options. Sunbird shows them in Settings > Sunbird > Themes, behind the
-   cog on this theme. "none" hides a thing and "show" shows it. */
+   cog on this theme. "none" hides a thing and "show" shows it.
+
+   The discord-rice plugin (discord-rice.js) sets the same options from its own window, on a Sunbird that
+   lets a plugin do that. With the plugin installed, leave the cog alone: the plugin puts its own choices
+   back whenever it applies the look. */
 
 :root {
     /* surfaces: see-through, so the wallpaper shows. The grey in them is what Sunbird falls back to
@@ -64,7 +69,7 @@
     --background-modifier-active: #ffffff1a;
     --background-modifier-selected: #ffffff24;
 
-    /* corners. 0.4 of Discord's 8px is about the old theme's 3px. If avatars or pills stop being round,
+    /* corners. 0.375 of Discord's 8px is the old theme's 3px. If avatars or pills stop being round,
        raise "Corner size" in the Themes tab: 1 is Discord's own */
     --radius-scale: var(--param-corners);
 
@@ -106,6 +111,11 @@ BalanceWidgetPill > div { margin-right: 180px; } /* the Quests page's header */
 #win-minimize::before, #win-maximize::before, #win-close::before { content: "●"; font-family: "Iosevka"; font-size: 22px; line-height: 22px; color: var(--param-dots); }
 #win-minimize:hover, #win-maximize:hover { background: #ffffff1a; }
 #win-close:hover { background: #d0403c; }
+
+/* the wallpaper's dim: black over the picture and under everything else, as see-through as "Wallpaper dim"
+   says. It is drawn here and not by the shader at the end, so it also holds when the wallpaper comes from
+   a block of Quick CSS */
+#workspace { background: rgba(0, 0, 0, var(--param-dim)); }
 
 /* ---- tiled: thin lines between the columns, nothing floating ---- */
 /* the server list is 52px wide, not 72: Discord keeps 72px for it whatever its own width, so the whole
@@ -157,7 +167,8 @@ BalanceWidgetPill > div { margin-right: 180px; } /* the Quests page's header */
 GiftIcon > div { display: var(--param-gift); }
 #apps { display: var(--param-apps); }
 #sticker { display: var(--param-sticker); }
-#dm-nitro-row, #dm-shop-row, #dm-quests, #quest-bar { display: var(--param-store); }
+#dm-nitro-row, #dm-shop-row, #dm-quests { display: var(--param-store); }
+#quest-bar { display: var(--param-questbar); }
 #rail-add { display: var(--param-addserver); }
 #rail-discover { display: var(--param-discover); }
 
@@ -170,7 +181,7 @@ GiftIcon > div { display: var(--param-gift); }
 #user-settings-close { background: #14141400; }
 
 /* the wallpaper, as the old theme draws it: the picture covering the window, shaded where the misty sky
-   is brightest, dimmed, with a little film grain. No quotes or apostrophes inside this block: Sunbird's
+   is brightest, with a little film grain. The dim is the #workspace rule further up. No quotes or apostrophes inside this block: Sunbird's
    CSS reader would take them for the start of a string */
 @shader background {
 fn rice_noise(p: vec2f) -> f32 {
@@ -206,7 +217,7 @@ fn main(@builtin(position) pos: vec4f) -> @location(0) vec4f {
    // shade: darker around the top right, then towards the edges
    let sky = 0.4 * (1.0 - clamp(length((p - vec2f(0.7, 0.0)) / vec2f(0.6, 0.8)), 0.0, 1.0));
    let edge = 0.45 * clamp((length((p - vec2f(0.6, 0.4)) / 0.8485281) - 0.35) / 0.65, 0.0, 1.0);
-   color = color * (1.0 - sky) * (1.0 - edge) * (1.0 - sunbird.param.dim);
+   color = color * (1.0 - sky) * (1.0 - edge);
 
    // grain: the same for a pixel every frame, so it does not flicker
    let grain = (rice_noise(floor(pos.xy / sunbird.scale)) - 0.5) * 0.035 * sunbird.param.grain;

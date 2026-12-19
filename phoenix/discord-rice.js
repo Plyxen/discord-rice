@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.4.0
+// @version 0.5.0
 // @author Plyxen
 // @platform desktop
 
@@ -7,25 +7,32 @@
 // nothing in the old Discord: Vencord and BetterDiscord use the plugins in vencord-plugins and
 // betterdiscord.
 //
-// What it does: it applies the discord-rice look itself, and puts a button in the channel header that opens
-// the discord-rice window, where every switch acts at once (about, look, wallpaper, hide, servers). It asks for no
+// What it does: it applies the discord-rice look, and puts a button in the channel header that opens the
+// discord-rice window, where every switch acts at once (about, look, wallpaper, hide, servers). It asks for no
 // permissions, so it cannot read messages, use your account or reach the web.
 //
-// Why the plugin applies the look and not a theme file: Sunbird gives a plugin no way to change a theme
-// file's settings, so a window with working switches has to hand Sunbird the finished look. The price is the
-// wallpaper. Sunbird's shader-background plugin draws it, and that plugin does not see a look a plugin
-// applied; it does see Sunbird's Quick CSS. So the wallpaper is a block of Quick CSS, which the wallpaper tab
-// writes for you to paste once (Settings > Sunbird > Themes > Quick CSS). Its dim is drawn by this plugin, so
-// that slider needs no new block.
+// The look reaches Sunbird in one of two ways, and the plugin picks:
 //
-// Next to this plugin, in Sunbird's themes folder: discord-rice-wallpaper.jpg and the fonts folder.
-// discord-rice.theme.css, the theme file in this folder, is the same look without this plugin and with its
-// options in Sunbird's Themes tab. Use one or the other: applying a theme file there replaces what this
-// plugin applied, until you turn "theme" off and on again in the about tab.
+// 1. Through the theme file. On a Sunbird that lets a plugin set a theme file's options
+//    (phoenix.themes.params and setParam, in prerelease builds from 19 December 2026 on), the plugin applies
+//    discord-rice.theme.css and sets its options from the window. The wallpaper is then part of the theme
+//    file, which Sunbird's shader-background plugin reads: dim, blur and grain act at once and there is
+//    nothing to paste.
+// 2. By itself. A theme file has at most 16 options, fewer than this window: it has none for another font,
+//    the wide server list, the grip, a home logo other than Arch's, Discord's own folders, or the coloured
+//    window dots. With one of those chosen, on an older Sunbird, or without the theme file, the plugin hands
+//    Sunbird the finished look instead. shader-background does not see a look a plugin handed over; it does
+//    see Sunbird's Quick CSS. So the wallpaper is then a block of Quick CSS, which the wallpaper tab writes
+//    for you to paste once (Settings > Sunbird > Themes > Quick CSS).
+//
+// Next to this plugin, in Sunbird's themes folder: discord-rice.theme.css, discord-rice-wallpaper.jpg and
+// the fonts folder. The theme file also works without this plugin, with its options behind the cog in
+// Sunbird's Themes tab. With the plugin, leave that cog alone: the plugin puts its own choices back
+// whenever it applies the look.
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.4.0";
+const PLUGIN_VERSION = "0.5.0";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -36,6 +43,7 @@ const ICONS = [
 /** The character a drawing has in the icon font. */
 const icon = (/** @type {string} */ name) => String.fromCharCode(0xe000 + Math.max(ICONS.indexOf(name), 0));
 const WALLPAPER_FILE = "discord-rice-wallpaper.jpg";
+const THEME_FILE = "discord-rice.theme.css";
 
 const store = phoenix.storage;
 
@@ -95,7 +103,100 @@ function accent() {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// the look, as Sunbird's theme rules. The names after # are Discord's own and can change with an update:
+// the look, as the theme file's options
+
+/** What is chosen here that discord-rice.theme.css has no option for. Empty when the file can show it all. */
+function notInFile() {
+  const missing = [];
+  if (options.font !== "iosevka") missing.push("discord's own font");
+  if (!options.greyDots) missing.push("coloured window dots");
+  if (options.drag !== "edge") missing.push("the grip");
+  if (options.homeIcon !== "arch") missing.push("a home icon other than arch");
+  if (!options.narrowServers) missing.push("the wide server list");
+  if (!options.plainFolders) missing.push("Discord's own folders");
+  return missing;
+}
+
+/** The theme file's options, by their names there, for what is chosen here. */
+function fileOptions() {
+  const shown = (/** @type {boolean} */ hidden) => (hidden ? "none" : "show");
+  return {
+    accent: accent(),
+    corners: Math.round((options.corners / 8) * 1000) / 1000,
+    dim: Math.min(Math.max(options.dim, 0), 1),
+    blur: options.blur,
+    grain: options.grain,
+    dots: "#8a8a8a",
+    bell: shown(options.hideBell),
+    inbox: shown(options.hideInbox),
+    gift: shown(options.hideGift),
+    apps: shown(options.hideApps),
+    sticker: shown(options.hideSticker),
+    store: shown(options.hideStore),
+    questbar: shown(options.hideQuestBar),
+    addserver: shown(options.hideAddServer),
+    discover: shown(options.hideDiscover),
+  };
+}
+
+/** Whether a theme file's option already holds `value`. */
+function holds(/** @type {unknown} */ held, /** @type {number | string | boolean} */ value) {
+  if (typeof value === "number") return typeof held === "number" && Math.abs(held - value) < 0.0005;
+  if (typeof value === "string") return typeof held === "string" && held.toLowerCase() === value.toLowerCase();
+  return held === value;
+}
+
+/**
+ * How the look reached Sunbird last: through the theme file, by the plugin itself, or not at all.
+ * @type {"file" | "own" | "off"}
+ */
+let via = "off";
+/** Why the theme file was not used, for the wallpaper tab. Empty when it was. */
+let whyOwn = "";
+
+/**
+ * Shows the look through the theme file: sets the options that differ, then applies the file if it is not
+ * the one showing. False, with the reason in whyOwn, when it can't be done that way.
+ * @param {Phoenix.Themes} themes
+ */
+function applyFile(themes) {
+  whyOwn = "";
+  if (typeof themes.params !== "function" || typeof themes.setParam !== "function") {
+    whyOwn = "this Sunbird can't set a theme file's options from a plugin yet";
+    return false;
+  }
+  const missing = notInFile();
+  if (missing.length) {
+    whyOwn = `the theme file has no option for: ${missing.join(", ")}`;
+    return false;
+  }
+  try {
+    const theme = themes.list().find(entry => entry.id === THEME_FILE);
+    if (!theme) {
+      whyOwn = `${THEME_FILE} is not in Sunbird's themes folder`;
+      return false;
+    }
+    const held = new Map(themes.params(THEME_FILE).map(param => [param.name, param.value]));
+    const wanted = Object.entries(fileOptions());
+    const old = wanted.filter(([name]) => !held.has(name)).map(([name]) => name);
+    if (old.length) {
+      whyOwn = `the ${THEME_FILE} in Sunbird's themes folder is an older one (no ${old.join(", ")} option)`;
+      return false;
+    }
+    for (const [name, value] of wanted) {
+      if (!holds(held.get(name), value)) themes.setParam(THEME_FILE, name, value);
+    }
+    if (via !== "file" || !theme.active) themes.apply(THEME_FILE);
+    return true;
+  } catch (error) {
+    whyOwn = `Sunbird refused the theme file (${error})`;
+    phoenix.log.warn(`discord-rice: ${whyOwn}`);
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// the look, as Sunbird's theme rules, for when the theme file can't show it. The names after # are Discord's own and can change with an update:
 // a rule whose name is gone does nothing, and the rest keeps working.
 
 function lookCss() {
@@ -219,8 +320,9 @@ ${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(
 }
 
 // ---------------------------------------------------------------------------------------------------
-// the wallpaper, as a block of Quick CSS for Sunbird's shader-background plugin: the picture covering the
-// window, shaded where the misty sky is brightest, dimmed, with a little film grain. No quotes or
+// the wallpaper for when the plugin shows the look itself (the theme file has its own copy of this), as a
+// block of Quick CSS for Sunbird's shader-background plugin: the picture covering the window, shaded where
+// the misty sky is brightest, with a little film grain. No quotes or
 // apostrophes inside the shader: Sunbird's CSS reader would take them for the start of a string.
 // RICE_BLUR and RICE_GRAIN are numbers the block is written with: shader-background reads no @param from
 // Quick CSS, so the shader cannot ask for them. The dim is not in here: the look draws it, so its slider
@@ -281,7 +383,11 @@ const RICE_GRAIN: f32 = ${options.grain ? "1.0" : "0.0"};
 ${WALLPAPER_SHADER}`;
 }
 
-/** Whether Sunbird's Quick CSS holds the wallpaper block: with these numbers, with others, or not at all. */
+/**
+ * Where the wallpaper comes from. With the look through the theme file: "file", or "over" when Quick CSS
+ * holds a wallpaper block, which goes over the theme file's. With the plugin's own look, whether Quick CSS
+ * holds the block: "set" with these numbers, "other" with others, or "missing".
+ */
 function wallpaperState() {
   let quick = "";
   try {
@@ -289,9 +395,11 @@ function wallpaperState() {
   } catch {
     return "unknown";
   }
+  const block = quick.includes("@shader background");
+  if (via === "file") return block ? "over" : "file";
   const plain = (/** @type {string} */ text) => text.replace(/\s+/g, " ").trim();
   if (plain(quick).includes(plain(wallpaperCss()))) return "set";
-  return quick.includes("@shader background") ? "other" : "missing";
+  return block ? "other" : "missing";
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -310,14 +418,23 @@ function apply() {
     phoenix.ui.toast("discord-rice: this Discord build can't be themed");
     return;
   }
+  const before = via;
   try {
-    if (options.on) {
-      if (!themes.setCss(lookCss())) phoenix.log.warn("discord-rice: Sunbird took nothing from the look");
-    } else {
+    if (!options.on) {
       themes.clear();
+      via = "off";
+    } else if (applyFile(themes)) {
+      via = "file";
+    } else {
+      if (!themes.setCss(lookCss())) phoenix.log.warn("discord-rice: Sunbird took nothing from the look");
+      via = "own";
     }
   } catch (error) {
     phoenix.ui.toast(`discord-rice: ${error}`);
+  }
+  // the wallpaper came from the theme file until now, and the plugin's own look has none without Quick CSS
+  if (before === "file" && via === "own" && wallpaperState() === "missing") {
+    phoenix.ui.toast("discord-rice: the theme file can't show that, so the wallpaper now needs Quick CSS. see the wallpaper tab");
   }
   const hideCalls = options.on && options.hideCalls;
   if (hideCalls && !showCalls) {
@@ -337,6 +454,8 @@ function applySoon() {
   phoenix.sleep(60).then(() => {
     applyQueued = false;
     apply();
+    // the window says which way the look went and where the wallpaper comes from
+    redraw();
   });
 }
 
@@ -372,9 +491,17 @@ function toggle(key, title, description) {
 
 /** A fetch-style summary, like the old rice's about tab. */
 function aboutText() {
-  const wallpaper = { set: "misty forest", other: "your own Quick CSS", missing: "not set, see the wallpaper tab", unknown: "?" };
+  const wallpaper = {
+    file: "misty forest",
+    over: "from Quick CSS, over the theme file's",
+    set: "misty forest",
+    other: "your own Quick CSS",
+    missing: "not set, see the wallpaper tab",
+    unknown: "?",
+  };
+  const shown = { file: "discord-rice, through the theme file", own: "discord-rice, by the plugin", off: "off" };
   const rows = [
-    ["theme", options.on ? "discord-rice" : "off"],
+    ["theme", shown[via]],
     ["plugin", `discord-rice ${PLUGIN_VERSION}`],
     ["client", "Discord Phoenix, through Sunbird"],
     ["wm", "tiled, no gaps"],
@@ -477,21 +604,30 @@ function sections() {
   if (tab === "wallpaper") {
     const state = wallpaperState();
     const status = {
+      file: "the wallpaper comes from the theme file. dim, blur and grain act at once, and there is nothing to paste.",
+      over:
+        "Sunbird's Quick CSS still holds a wallpaper block, and it goes over the theme file's: blur and grain stay as that block has them. " +
+        "delete the block there (Settings > Sunbird > Themes > Quick CSS) and they follow the sliders below.",
       set: "the wallpaper block is in Sunbird's Quick CSS, with the blur and grain below.",
       other: "Sunbird's Quick CSS holds a wallpaper block with another blur or grain, or another wallpaper. to use the ones below, copy the block and paste it over the old one.",
       missing: "Sunbird's Quick CSS has no wallpaper block yet, so the window is plain dark. copy the block below and paste it there.",
       unknown: "could not read Sunbird's Quick CSS.",
     };
+    const about =
+      via === "file"
+        ? "Sunbird's shader-background plugin draws it as the theme file says, with the numbers below."
+        : "Sunbird's shader-background plugin draws it from a block of Quick CSS, which only you can paste: " +
+          "Settings > Sunbird > Themes > Quick CSS. dim acts at once; blur and grain are part of the block." +
+          (whyOwn ? ` (a block, because ${whyOwn}.)` : "");
     return [
       {
         type: "text",
         title: "# wallpaper",
-        text:
-          `the picture is ${WALLPAPER_FILE} in Sunbird's themes folder: put any PNG or JPEG there under that name. ` +
-          "Sunbird's shader-background plugin draws it from a block of Quick CSS, which only you can paste: " +
-          "Settings > Sunbird > Themes > Quick CSS. dim acts at once; blur and grain are part of the block.",
+        text: `the picture is ${WALLPAPER_FILE} in Sunbird's themes folder: put any PNG or JPEG there under that name. ${about}`,
       },
-      state === "set" ? { type: "text", text: status[state] } : { type: "notice", title: "quick css", text: status[state] },
+      state === "set" || state === "file"
+        ? { type: "text", text: status[state] }
+        : { type: "notice", title: "quick css", text: status[state] },
       {
         type: "slider",
         title: "dim",
@@ -516,6 +652,7 @@ function sections() {
         value: options.blur,
         onSlide: value => {
           setOption("blur", Math.round(value));
+          applySoon();
           redraw();
         },
       },
@@ -525,20 +662,25 @@ function sections() {
         value: options.grain,
         onToggle: on => {
           setOption("grain", on);
+          applySoon();
           redraw();
         },
       },
       {
         type: "buttons",
         buttons: [
-          {
-            label: "copy the wallpaper block",
-            primary: state !== "set",
-            onPress: () => {
-              phoenix.ui.copy(wallpaperCss());
-              phoenix.ui.toast("copied. paste it into Quick CSS in Settings > Sunbird > Themes");
-            },
-          },
+          ...(via === "file"
+            ? []
+            : [
+                {
+                  label: "copy the wallpaper block",
+                  primary: state !== "set",
+                  onPress: () => {
+                    phoenix.ui.copy(wallpaperCss());
+                    phoenix.ui.toast("copied. paste it into Quick CSS in Settings > Sunbird > Themes");
+                  },
+                },
+              ]),
           {
             label: "open themes folder",
             onPress: () => {
@@ -597,7 +739,13 @@ function sections() {
 
   return [
     { type: "code", text: aboutText(), monospace: true },
-    toggle("on", "theme", "off brings back Discord's own look. the wallpaper is Quick CSS and stays behind it."),
+    toggle(
+      "on",
+      "theme",
+      wallpaperState() === "file"
+        ? "off brings back Discord's own look, without the wallpaper."
+        : "off brings back Discord's own look. a wallpaper in Quick CSS stays behind it.",
+    ),
     {
       type: "text",
       text:
