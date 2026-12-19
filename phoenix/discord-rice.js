@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.5.0
+// @version 0.6.0
 // @author Plyxen
 // @platform desktop
 
@@ -32,7 +32,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.5.0";
+const PLUGIN_VERSION = "0.6.0";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -460,36 +460,143 @@ function applySoon() {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// the window
+// the window, drawn like the old rice's: a config file open in a terminal.
+//
+// Sunbird gives a JavaScript plugin a fixed set of rows for a window (text, a box of code, a row of
+// buttons, Discord's own switch, slider and dropdown), one under the other. The old rice's controls are
+// built from the nearest of those: a choice is a row of buttons with the chosen one lit, a tick box is a
+// button that reads "[x] name", a slider is "‹ ▮▮▮█▯▯▯ ›", a heading is a ruled line and the status bar
+// is a one-line box. What can't be built is the list of tabs down the left side: a plugin's rows can't
+// sit side by side, so the tabs are in the title bar.
 
 /** @type {Phoenix.FloatingPanelHandle | null} */
 let panel = null;
 let tab = String(store.get("tab") ?? "about");
 /** What is typed in the colour box and not a full colour yet. */
 let colourDraft = options.colour;
+/** "reset defaults" was pressed once and waits for the second press. */
+let resetArmed = false;
+let resetTurn = 0;
+
+/** The old rice's bowl. */
+const BOWL = [
+  "        (   (   (",
+  "       )   )   )",
+  "        (   (   (",
+  "      .-'''''''''-.",
+  "   .-'  . ' . ' .  '-.",
+  " (_____________________)",
+  "  \\                   /",
+  "   '.               .'",
+  "     '-._________.-'",
+];
+
+/** The values the old rice's sliders stop at. */
+const CORNERS = [0, 1, 2, 3, 4, 6, 8, 10, 12];
+const DIM = Array.from({ length: 21 }, (_, step) => step / 20);
+const BLUR = [0, 3, 6, 9, 12, 15, 18, 21, 24];
+/** The home logos, in the old rice's order. */
+const HOME_ICONS = [
+  "arch", "alpine", "artix", "cachyos", "debian", "endeavouros", "fedora", "garuda", "gentoo", "kali", "manjaro",
+  "mint", "nixos", "nobara", "opensuse", "popos", "ubuntu", "void", "zorin", "tux", "discord",
+];
+
+/** One option changed: keep it, show it, and draw the window again. */
+function change(/** @type {keyof typeof DEFAULTS} */ key, /** @type {unknown} */ value) {
+  setOption(key, /** @type {never} */ (value));
+  applySoon();
+  redraw();
+}
 
 /**
- * A switch that sets one option and applies it.
- * @param {keyof typeof DEFAULTS} key
- * @param {string} title
- * @param {string} description
+ * A line of dim text.
  * @returns {Phoenix.PageSection}
  */
-function toggle(key, title, description) {
+function faint(/** @type {string} */ text) {
+  return { type: "text", title: text, text: "" };
+}
+
+/** "── name ─────": a heading's line. Iosevka's characters are all one width, so it can fill the window. */
+function rule(/** @type {string} */ name) {
+  return `── ${name} ${"─".repeat(Math.max((options.font === "iosevka" && options.on ? 110 : 44) - name.length, 4))}`;
+}
+
+/** The two lines every tab starts with. */
+function lead(/** @type {string} */ text) {
+  return [{ type: "text", text: `# ${tab}` }, faint(text)];
+}
+
+/**
+ * "[x] name": a tick box.
+ * @param {keyof typeof DEFAULTS} key
+ * @returns {Phoenix.PageButton}
+ */
+function box(key, /** @type {string} */ label) {
+  const on = options[key] === true;
+  return { label: `${on ? "[x]" : "[ ]"} ${label}`, onPress: () => change(key, !on) };
+}
+
+/**
+ * A tick box on a line of its own, under what it does.
+ * @param {keyof typeof DEFAULTS} key
+ * @returns {Phoenix.PageSection}
+ */
+function check(key, /** @type {string} */ label, /** @type {string} */ description = "") {
+  return { type: "buttons", title: description || undefined, buttons: [box(key, label)] };
+}
+
+/**
+ * A heading with its tick boxes in a row.
+ * @param {[key: keyof typeof DEFAULTS, label: string][]} boxes
+ * @returns {Phoenix.PageSection}
+ */
+function checks(/** @type {string} */ name, boxes) {
+  return { type: "buttons", title: rule(name), buttons: boxes.map(([key, label]) => box(key, label)) };
+}
+
+/**
+ * One of a few: a row of buttons, the chosen one lit.
+ * @param {keyof typeof DEFAULTS} key
+ * @param {[value: string, text: string][]} choices
+ * @returns {Phoenix.PageSection}
+ */
+function choice(key, /** @type {string} */ label, /** @type {string} */ description, choices) {
   return {
-    type: "switch",
-    title,
-    description,
-    value: options[key] === true,
-    onToggle: on => {
-      setOption(key, /** @type {never} */ (on));
-      applySoon();
-      redraw();
-    },
+    type: "buttons",
+    title: description ? `${label}\n${description}` : label,
+    buttons: choices.map(([value, text]) => ({
+      label: text,
+      primary: options[key] === value,
+      onPress: () => change(key, value),
+    })),
   };
 }
 
-/** A fetch-style summary, like the old rice's about tab. */
+/**
+ * A slider drawn as blocks, one per value it stops at: ‹ ▮▮▮█▯▯▯ › 3px. The arrows step it, and so does a
+ * press on the blocks, which starts over after the last one.
+ * @param {keyof typeof DEFAULTS} key
+ * @param {number[]} values
+ * @param {(value: number) => string} show
+ * @returns {Phoenix.PageSection}
+ */
+function range(key, /** @type {string} */ label, /** @type {string} */ description, values, show) {
+  const value = Number(options[key]);
+  const at = Math.max(0, values.findIndex(stop => stop >= value - 1e-9));
+  const go = (/** @type {number} */ to) => change(key, values[Math.min(Math.max(to, 0), values.length - 1)]);
+  const cells = values.map((_, index) => (index < at ? "▮" : index === at ? "█" : "▯")).join("");
+  return {
+    type: "buttons",
+    title: description ? `${label}\n${description}` : label,
+    buttons: [
+      { label: "‹", onPress: () => go(at - 1) },
+      { label: `${cells}  ${show(values[at])}`, onPress: () => go(at === values.length - 1 ? 0 : at + 1) },
+      { label: "›", onPress: () => go(at + 1) },
+    ],
+  };
+}
+
+/** The bowl and a fetch-style summary side by side, as on the old rice's about tab. */
 function aboutText() {
   const wallpaper = {
     file: "misty forest",
@@ -499,77 +606,85 @@ function aboutText() {
     missing: "not set, see the wallpaper tab",
     unknown: "?",
   };
-  const shown = { file: "discord-rice, through the theme file", own: "discord-rice, by the plugin", off: "off" };
+  const shown = { file: "through the theme file", own: "by the plugin", off: "-" };
   const rows = [
-    ["theme", shown[via]],
-    ["plugin", `discord-rice ${PLUGIN_VERSION}`],
+    ["theme", options.on ? `discord-rice ${PLUGIN_VERSION}` : "off"],
+    ["shown", shown[via]],
     ["client", "Discord Phoenix, through Sunbird"],
     ["wm", "tiled, no gaps"],
     ["font", options.font === "iosevka" ? "Iosevka" : "Discord's own"],
     ["colors", options.colours === "custom" ? accent() : "greyscale"],
+    ["corners", `${options.corners}px`],
     ["wallpaper", wallpaper[wallpaperState()]],
   ];
-  const lines = ["rice@discord", "------------"];
-  for (const [name, value] of rows) lines.push(name.padEnd(11) + value);
+  const fetch = ["rice@discord", "------------", ...rows.map(([name, value]) => name.padEnd(11) + value)];
+  const lines = [];
+  for (let line = 0; line < Math.max(BOWL.length, fetch.length); line++) {
+    lines.push(`${(BOWL[line] ?? "").padEnd(28)}${fetch[line] ?? ""}`.trimEnd());
+  }
   return lines.join("\n");
 }
 
+/** What every tab ends with: the old rice's "reset defaults", which asks twice, and its status bar. */
+function foot() {
+  const shown = { file: "through the theme file", own: "by the plugin", off: "discord's own look" };
+  return [
+    {
+      type: "buttons",
+      buttons: [
+        {
+          label: resetArmed ? "↺ sure? click again" : "↺ reset defaults",
+          danger: resetArmed,
+          onPress: () => {
+            const turn = ++resetTurn;
+            if (!resetArmed) {
+              resetArmed = true;
+              redraw();
+              phoenix.sleep(4000).then(() => {
+                if (turn !== resetTurn) return;
+                resetArmed = false;
+                redraw();
+              });
+              return;
+            }
+            resetArmed = false;
+            for (const key of Object.keys(DEFAULTS)) setOption(/** @type {never} */ (key), /** @type {never} */ (DEFAULTS[key]));
+            colourDraft = "";
+            apply();
+            redraw();
+          },
+        },
+      ],
+    },
+    {
+      type: "code",
+      monospace: true,
+      text: ` RICE  │  theme ${options.on ? "on" : "off"}  │  ${shown[via]}  │  discord-rice ${PLUGIN_VERSION}`,
+    },
+  ];
+}
+
 /** @returns {Phoenix.PageSection[]} */
-function sections() {
+function body() {
   if (tab === "look") {
     /** @type {Phoenix.PageSection[]} */
     const rows = [
-      { type: "text", title: "# look", text: "font, corners, colours and the window. changes show straight away." },
-      {
-        type: "select",
-        title: "font",
-        description: "discord's own keeps iosevka for the prompt and the window dots.",
-        value: options.font,
-        options: [
-          { label: "iosevka", value: "iosevka" },
-          { label: "discord's own", value: "discord" },
-        ],
-        onChange: value => {
-          setOption("font", value === "discord" ? "discord" : "iosevka");
-          applySoon();
-          redraw();
-        },
-      },
-      {
-        type: "slider",
-        title: "corners",
-        readout: options.corners === 0 ? "sharp" : `${options.corners}px`,
-        min: 0,
-        max: 12,
-        step: 1,
-        value: options.corners,
-        onSlide: value => {
-          setOption("corners", Math.round(value));
-          applySoon();
-          redraw();
-        },
-      },
-      {
-        type: "select",
-        title: "colours",
-        description: "grey, or one colour of your own for buttons, links and pings.",
-        value: options.colours,
-        options: [
-          { label: "grey", value: "grey" },
-          { label: "one colour of your own", value: "custom" },
-        ],
-        onChange: value => {
-          setOption("colours", value === "custom" ? "custom" : "grey");
-          applySoon();
-          redraw();
-        },
-      },
+      ...lead("font, corners, colours and the window. changes show straight away."),
+      choice("font", "font", "iosevka is the terminal font the theme is drawn for. discord's own keeps iosevka for the prompt and the window dots.", [
+        ["iosevka", "iosevka"],
+        ["discord", "discord's own"],
+      ]),
+      range("corners", "corners", "avatars and pills stay round.", CORNERS, value => (value === 0 ? "sharp" : `${value}px`)),
+      choice("colours", "colours", "grey, or one colour of your own for buttons, links and pings.", [
+        ["grey", "grey"],
+        ["custom", "custom"],
+      ]),
     ];
     if (options.colours === "custom") {
       rows.push({
         type: "field",
-        title: "your colour",
-        description: "as #rrggbb. it applies once it is a full colour.",
+        title: "colour",
+        description: "as #rrggbb, like #7aa2f7. it applies once it is a full colour.",
         value: colourDraft,
         onInput: text => {
           colourDraft = text;
@@ -581,22 +696,17 @@ function sections() {
       });
     }
     rows.push(
-      toggle("greyDots", "grey window dots", "instead of yellow / green / red. the close dot still turns red under the mouse."),
-      {
-        type: "select",
-        title: "drag the window by",
-        description: "Discord lets one strip drag the window, and a button under it can't be pressed. so: a thin strip along the top edge of the whole window, or a grip next to the window dots.",
-        value: options.drag,
-        options: [
-          { label: "its top edge", value: "edge" },
-          { label: "a grip in the header", value: "grip" },
+      faint(rule("window")),
+      check("greyDots", "grey window dots", "instead of yellow / green / red. the close dot still turns red under the mouse."),
+      choice(
+        "drag",
+        "drag the window by",
+        "a thin strip along the top edge of the whole window, or a grip next to the window dots.",
+        [
+          ["edge", "its top edge"],
+          ["grip", "a grip in the header"],
         ],
-        onChange: value => {
-          setOption("drag", value === "grip" ? "grip" : "edge");
-          applySoon();
-          redraw();
-        },
-      },
+      ),
     );
     return rows;
   }
@@ -604,7 +714,7 @@ function sections() {
   if (tab === "wallpaper") {
     const state = wallpaperState();
     const status = {
-      file: "the wallpaper comes from the theme file. dim, blur and grain act at once, and there is nothing to paste.",
+      file: "the wallpaper comes from the theme file. darken, blur and grain act at once, and there is nothing to paste.",
       over:
         "Sunbird's Quick CSS still holds a wallpaper block, and it goes over the theme file's: blur and grain stay as that block has them. " +
         "delete the block there (Settings > Sunbird > Themes > Quick CSS) and they follow the sliders below.",
@@ -615,57 +725,17 @@ function sections() {
     };
     const about =
       via === "file"
-        ? "Sunbird's shader-background plugin draws it as the theme file says, with the numbers below."
+        ? "Sunbird's shader-background plugin draws it as the theme file says."
         : "Sunbird's shader-background plugin draws it from a block of Quick CSS, which only you can paste: " +
-          "Settings > Sunbird > Themes > Quick CSS. dim acts at once; blur and grain are part of the block." +
+          "Settings > Sunbird > Themes > Quick CSS. darken acts at once; blur and grain are part of the block." +
           (whyOwn ? ` (a block, because ${whyOwn}.)` : "");
     return [
-      {
-        type: "text",
-        title: "# wallpaper",
-        text: `the picture is ${WALLPAPER_FILE} in Sunbird's themes folder: put any PNG or JPEG there under that name. ${about}`,
-      },
-      state === "set" || state === "file"
-        ? { type: "text", text: status[state] }
-        : { type: "notice", title: "quick css", text: status[state] },
-      {
-        type: "slider",
-        title: "dim",
-        readout: options.dim.toFixed(2),
-        min: 0,
-        max: 1,
-        step: 0.05,
-        value: options.dim,
-        onSlide: value => {
-          setOption("dim", Math.round(value * 20) / 20);
-          applySoon();
-          redraw();
-        },
-      },
-      {
-        type: "slider",
-        title: "blur",
-        readout: options.blur === 0 ? "sharp" : `${options.blur}px`,
-        min: 0,
-        max: 24,
-        step: 1,
-        value: options.blur,
-        onSlide: value => {
-          setOption("blur", Math.round(value));
-          applySoon();
-          redraw();
-        },
-      },
-      {
-        type: "switch",
-        title: "film grain",
-        value: options.grain,
-        onToggle: on => {
-          setOption("grain", on);
-          applySoon();
-          redraw();
-        },
-      },
+      ...lead("the picture behind everything."),
+      faint(`image: ${WALLPAPER_FILE} in Sunbird's themes folder. put any PNG or JPEG there under that name. ${about}`),
+      state === "set" || state === "file" ? faint(status[state]) : { type: "notice", title: "quick css", text: status[state] },
+      range("dim", "darken", "raise it if text gets hard to read.", DIM, value => `${Math.round(value * 100)}%`),
+      range("blur", "blur", "blurs the wallpaper, like a see-through terminal on hyprland or niri.", BLUR, value => (value ? `${value}px` : "off")),
+      check("grain", "film grain", "a little noise over the wallpaper."),
       {
         type: "buttons",
         buttons: [
@@ -697,77 +767,78 @@ function sections() {
     ];
   }
 
-  if (tab === "servers") {
+  if (tab === "hide") {
     return [
-      { type: "text", title: "# servers", text: "the server list. changes show straight away." },
-      {
-        type: "select",
-        title: "home icon",
-        description: "your distro's logo on the home button, or Discord's own.",
-        value: options.homeIcon,
-        options: [{ label: "discord's own", value: "discord" }, ...ICONS.slice(1).map(name => ({ label: name, value: name }))],
-        onChange: value => {
-          setOption("homeIcon", value === "discord" || ICONS.indexOf(value) > 0 ? value : "arch");
-          applySoon();
-          redraw();
-        },
-      },
-      toggle("narrowServers", "narrow server list", "52px with smaller icons, as in the old rice. off is Discord's 72px."),
-      toggle("plainFolders", "plain folders", "a folder shows a folder icon instead of four small server pictures."),
-      toggle("hideAddServer", "hide the add a server button", "the + under your servers. hidden, an invite link still joins a server."),
-      toggle("hideDiscover", "hide the discover button", "the compass under your servers."),
-      {
-        type: "text",
-        text: "not in Phoenix yet: hiding single servers, a look per folder, grey server icons. Sunbird's rules can't tell one server or folder from another.",
-      },
+      ...lead("[x] = hidden. changes show straight away."),
+      checks("channel header", [
+        ["hideInbox", "inbox button"],
+        ["hideBell", "notification bell"],
+        ["hideCalls", "call buttons in DMs"],
+      ]),
+      checks("chat bar", [
+        ["hideGift", "gift button"],
+        ["hideApps", "apps button"],
+        ["hideSticker", "sticker button"],
+      ]),
+      checks("lists", [
+        ["hideQuestBar", "quests"],
+        ["hideStore", "nitro, shop, quests tabs"],
+      ]),
+      checks("server list", [
+        ["hideAddServer", "add a server button"],
+        ["hideDiscover", "discover button"],
+      ]),
+      faint(
+        "the bell: right-click a channel for the same settings. call buttons: Sunbird hides voice and video together. " +
+          "quests: the card above your user panel. the tabs: the rows at the top of the DM list. " +
+          "add a server: the + under your servers; invite links still work.",
+      ),
     ];
   }
 
-  if (tab === "hide") {
+  if (tab === "servers") {
     return [
-      { type: "text", title: "# hide", text: "on = hidden. changes show straight away." },
-      toggle("hideStore", "nitro, shop and quests", "the three rows at the top of the DM list."),
-      toggle("hideQuestBar", "quest bar", "the quest card above your name."),
-      toggle("hideGift", "gift button", "in the chat bar."),
-      toggle("hideApps", "apps button", "in the chat bar."),
-      toggle("hideSticker", "sticker button", "in the chat bar."),
-      toggle("hideBell", "notification bell", "in the channel header. right-click a channel for its notification settings."),
-      toggle("hideInbox", "inbox button", "next to the window dots."),
-      toggle("hideCalls", "call buttons in DMs", "the voice and video call buttons in a DM's header. Sunbird hides both or neither."),
+      ...lead("the server list on the left."),
+      check("plainFolders", "plain folders", "a closed folder shows a folder icon instead of a 2×2 grid."),
+      check("narrowServers", "narrow server list", "52px with smaller icons, as in the old rice. off is Discord's 72px."),
+      choice(
+        "homeIcon",
+        "home logo",
+        "your distro on the home button. discord brings back discord's own.",
+        HOME_ICONS.map(name => [name, name === "popos" ? "pop!_os" : name]),
+      ),
+      faint("not in Phoenix yet: hiding single servers, a look per folder, b/w icons. Sunbird's rules can't tell one server or folder from another."),
     ];
   }
 
   return [
     { type: "code", text: aboutText(), monospace: true },
-    toggle(
+    faint(rule("status")),
+    check(
       "on",
       "theme",
       wallpaperState() === "file"
         ? "off brings back Discord's own look, without the wallpaper."
         : "off brings back Discord's own look. a wallpaper in Quick CSS stays behind it.",
     ),
+    faint(rule("tips")),
     {
       type: "text",
       text:
-        "not in Phoenix yet, because Sunbird has no way to do them: a look per folder, per-server hiding, " +
+        "· drag Discord's window by its top edge, or by a grip: the look tab has the choice.\n" +
+        "· the wallpaper is a file in Sunbird's themes folder: the wallpaper tab opens it.\n" +
+        "· the tabs sit up here in the title bar: Sunbird draws a plugin's window as one column, so there is no list down the side.",
+    },
+    faint(
+      "not in Phoenix yet, because Sunbird has no way to do them: a look per folder, per-server hiding, " +
         "glass menus, the solid bar on the selected channel, times in [brackets].",
-    },
-    {
-      type: "buttons",
-      buttons: [
-        {
-          label: "reset defaults",
-          danger: true,
-          onPress: () => {
-            for (const key of Object.keys(DEFAULTS)) setOption(/** @type {never} */ (key), /** @type {never} */ (DEFAULTS[key]));
-            colourDraft = "";
-            apply();
-            redraw();
-          },
-        },
-      ],
-    },
+    ),
   ];
+}
+
+/** @returns {Phoenix.PageSection[]} */
+function sections() {
+  return [...body(), ...foot()];
 }
 
 /** @returns {Phoenix.PanelHeaderItem[]} */
@@ -778,6 +849,7 @@ function header() {
     primary: name === tab,
     onPress: () => {
       tab = name;
+      resetArmed = false;
       store.set("tab", name);
       redraw();
     },
@@ -786,7 +858,7 @@ function header() {
 
 /** The title, as wide for every tab (no-break spaces after the short names), so the tabs stay put. */
 function title() {
-  return `~/.config/discord-rice/${`${tab}.conf`.padEnd(14, "\u00a0")}`;
+  return `discord-rice\u00a0\u00a0~/.config/discord-rice/${`${tab}.conf`.padEnd(14, "\u00a0")}`;
 }
 
 function redraw() {
@@ -803,6 +875,7 @@ function openPanel() {
   }
   if (!TABS.includes(tab)) tab = "about";
   colourDraft = options.colour;
+  resetArmed = false;
   const x = store.get("panelX");
   const y = store.get("panelY");
   panel = phoenix.ui.showFloatingPanel({
