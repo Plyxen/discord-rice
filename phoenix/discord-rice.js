@@ -41,6 +41,7 @@ const DEFAULTS = {
   colour: "", // #rrggbb, for colours: custom
   greyDots: true,
   narrowServers: true,
+  drag: "edge", // edge | grip
   // wallpaper: the dim is a black layer this plugin draws over the picture; blur and grain go into the
   // Quick CSS block
   dim: 0.5,
@@ -105,8 +106,18 @@ function lookCss() {
 #rail-nav { left: 20px; width: 52px; min-width: 52px; max-width: 52px; }
 #rail, #rail-list { width: 52px; min-width: 52px; max-width: 52px; }
 #rail-list #mana-tooltip-hover { width: 40px; height: 40px; }
-#home, #guild, #folder, #rail-add, #rail-discover { padding-left: 0; padding-right: 20px; }`
+#home, #guild, #folder, #rail-add, #rail-discover { padding-left: 0; padding-right: 20px; }
+#home { top: 4px; }`
     : "";
+  // dragging the window. Discord has one strip that drags it, and a button under that strip can't be
+  // pressed, so the strip is either the thin top edge of the whole window, or a grip with room of its own
+  // in the header
+  const grip = options.drag === "grip";
+  const reserved = grip ? 284 : 184;
+  const drag = grip
+    ? `#frame-drag { top: 0; left: auto; right: 170px; width: 100px; height: 48px; min-height: 48px; }
+#frame-drag::before { content: "⠿"; position: absolute; left: 42px; top: 14px; color: #ffffff3d; font-family: "Iosevka"; font-size: 16px; line-height: 20px; }`
+    : `#frame-drag { top: 0; left: 0; right: 0; height: 10px; min-height: 10px; }`;
   // the wallpaper's dim: black over the picture and under everything else, as see-through as the slider says
   const dim = Math.round(Math.min(Math.max(options.dim, 0), 1) * 255)
     .toString(16)
@@ -139,12 +150,11 @@ ${font}
 #workspace > #app-title { position: absolute; top: 8px; right: -20px; width: 120px; height: 32px; background: #00000000; padding: 0; margin: 0; }
 #title-bar { background: #00000000; justify-content: flex-end; gap: 8px; padding: 0; margin: 0; height: 32px; width: 120px; }
 #nav-back, #nav-forward, #title-bar #app-title, #bug-reporter { display: none; }
-#channel-header { padding-right: 340px; border-color: var(--rice-line); border-width: 0 0 1px 0; }
-#friends-new-gdm { margin-right: 340px; }
-BalanceWidgetPill > div { margin-right: 336px; }
+#channel-header { padding-right: ${reserved}px; border-color: var(--rice-line); border-width: 0 0 1px 0; }
+#friends-new-gdm { margin-right: ${reserved}px; }
+BalanceWidgetPill > div { margin-right: ${reserved - 4}px; }
 
-#frame-drag { top: 0; left: auto; right: 226px; width: 100px; height: 48px; min-height: 48px; }
-#frame-drag::before { content: "⠿"; position: absolute; left: 42px; top: 14px; color: #ffffff3d; font-family: "Iosevka"; font-size: 16px; line-height: 20px; }
+${drag}
 
 #window-controls { top: 8px; right: 8px; gap: 2px; }
 #window-controls svg { display: none; }
@@ -163,9 +173,9 @@ ${servers}
 #member-list-aside { background: #00000000; border-color: var(--rice-line); border-width: 0 0 0 1px; }
 
 #user-panels-host { left: 72px; bottom: 0; padding-right: 56px; }
-#user-panels { background: #00000000; border-radius: 0; border-color: var(--rice-line); border-width: 1px 1px 0 0; }
+#user-panels { background: #00000000; border-radius: 0; border-color: var(--rice-line); border-width: 1px 1px 0 0; padding-left: 0; padding-right: 0; }
 #mute-chevron, #deafen-chevron { width: 16px; }
-#account-row { gap: 2px; }
+#account-row { gap: 0; padding-left: 4px; padding-right: 2px; }
 
 #composer-area { padding: 0; margin: 0; }
 #composer-backing { background: #00000000; border-radius: 0; border-color: var(--rice-line); border-width: 1px 0 0 0; }
@@ -418,6 +428,21 @@ function sections() {
     rows.push(
       toggle("greyDots", "grey window dots", "instead of yellow / green / red. the close dot still turns red under the mouse."),
       toggle("narrowServers", "narrow server list", "52px with smaller icons, as in the old rice. off is Discord's 72px."),
+      {
+        type: "select",
+        title: "drag the window by",
+        description: "Discord lets one strip drag the window, and a button under it can't be pressed. so: the top edge of the whole window, or a grip next to the window dots.",
+        value: options.drag,
+        options: [
+          { label: "its top edge", value: "edge" },
+          { label: "a grip in the header", value: "grip" },
+        ],
+        onChange: value => {
+          setOption("drag", value === "grip" ? "grip" : "edge");
+          applySoon();
+          redraw();
+        },
+      },
     );
     return rows;
   }
@@ -584,7 +609,7 @@ function openPanel() {
     title: title(),
     sections: sections(),
     header: header(),
-    width: 520,
+    width: 730,
     maxHeight: "fit",
     minimizable: false,
     x: typeof x === "number" ? x : undefined,
