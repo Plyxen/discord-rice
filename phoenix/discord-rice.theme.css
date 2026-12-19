@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter.
  * @author Plyxen
- * @version 0.3.0
+ * @version 0.4.0
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -17,7 +17,7 @@
  * @param gift select none|show Gift button in the chat bar
  * @param apps select none|show Apps button in the chat bar
  * @param sticker select show|none Sticker button in the chat bar
- * @param store select none|show Nitro, Shop and Quests in the DM list
+ * @param store select none|show Nitro, Shop and Quests in the DM list, and the quest bar
  * @param addserver select show|none Add a server button
  * @param discover select show|none Discover button
  */
@@ -75,6 +75,7 @@
 /* ---- font: Iosevka everywhere. The two files sit in the fonts folder next to this file ---- */
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-Regular.ttf"); }
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-SemiBold.ttf"); }
+@font-face { font-family: "discord-rice icons"; src: url("fonts/discord-rice-icons.ttf"); }
 @font-face { font-family: "gg sans"; src: local("Iosevka"); }
 @font-face { font-family: "gg sans mono"; src: local("Iosevka"); }
 
@@ -85,15 +86,18 @@
 #workspace > #app-title { position: absolute; top: 8px; right: -20px; width: 120px; height: 32px; background: #00000000; padding: 0; margin: 0; }
 #title-bar { background: #00000000; justify-content: flex-end; gap: 8px; padding: 0; margin: 0; height: 32px; width: 120px; }
 #nav-back, #nav-forward, #title-bar #app-title, #bug-reporter { display: none; }
-#channel-header { padding-right: 340px; border-color: var(--rice-line); border-width: 0 0 1px 0; }
-#friends-new-gdm { margin-right: 340px; } /* the Friends page's header */
-BalanceWidgetPill > div { margin-right: 336px; } /* the Quests page's header */
+#channel-header { padding-right: 184px; border-color: var(--rice-line); border-width: 0 0 1px 0; }
+#friends-new-gdm { margin-right: 184px; } /* the Friends page's header */
+BalanceWidgetPill > div { margin-right: 180px; } /* the Quests page's header */
 
-/* the window is dragged by a handle between the search box and the moved buttons, at the same place on
-   every page. Discord's own drag strip lies across the whole top edge, over the buttons that moved up there
-   (they could not be clicked), so it is cut down to that gap, which the header rules above keep free */
-#frame-drag { top: 0; left: auto; right: 226px; width: 100px; height: 48px; min-height: 48px; }
-#frame-drag::before { content: "⠿"; position: absolute; left: 42px; top: 14px; color: #ffffff3d; font-family: "Iosevka"; font-size: 16px; line-height: 20px; }
+/* the window is dragged by a strip along its top edge. Discord has one strip that drags the window, and a
+   button under it cannot be pressed, so it is 16px high: Windows keeps the top 8px for resizing, which
+   leaves 8px to drag by and only the very top of the header's buttons under it.
+   For a grip with room of its own instead, use these in place of the four lines above and the one below:
+     #channel-header { padding-right: 284px; }  #friends-new-gdm { margin-right: 284px; }
+     BalanceWidgetPill > div { margin-right: 280px; }
+     #frame-drag { top: 0; left: auto; right: 170px; width: 100px; height: 48px; min-height: 48px; } */
+#frame-drag { top: 0; left: 0; right: 0; height: 16px; min-height: 16px; }
 
 /* window buttons: three dots */
 #window-controls { top: 8px; right: 8px; gap: 2px; }
@@ -106,12 +110,28 @@ BalanceWidgetPill > div { margin-right: 336px; } /* the Quests page's header */
 /* ---- tiled: thin lines between the columns, nothing floating ---- */
 /* the server list is 52px wide, not 72: Discord keeps 72px for it whatever its own width, so the whole
    body moves 20px to the left and the list 20px back to the right. Its icons shrink from 48px to 40px, and
-   the 20px of padding puts them in the middle of what is left */
+   the 20px of padding puts them in the middle of what is left. #udm is a person with unread messages */
 #app-body { margin-left: -20px; }
 #rail-nav { left: 20px; width: 52px; min-width: 52px; max-width: 52px; border-color: var(--rice-line); border-width: 0 1px 0 0; }
 #rail, #rail-list { width: 52px; min-width: 52px; max-width: 52px; }
-#rail-list #mana-tooltip-hover { width: 40px; height: 40px; }
-#home, #guild, #folder, #rail-add, #rail-discover { padding-left: 0; padding-right: 20px; }
+#rail-list #mana-tooltip-hover { left: 6px; width: 40px; height: 40px; }
+#home, #udm, #guild, #folder, #rail-add, #rail-discover { padding-left: 0; padding-right: 20px; }
+#home { top: 4px; }
+
+/* the home button: a distro logo in place of Discord's. "node" is every box inside that is not a container,
+   here Discord's own icon. The logos are characters of fonts/discord-rice-icons.ttf: \e001 arch, \e002 alpine,
+   \e003 artix, \e004 cachyos, \e005 debian, \e006 endeavouros, \e007 fedora, \e008 garuda, \e009 gentoo,
+   \e00a kali, \e00b manjaro, \e00c mint, \e00d nixos, \e00e nobara, \e00f opensuse, \e010 popos, \e011 tux,
+   \e012 ubuntu, \e013 void, \e014 zorin. The rule below holds arch's character itself; for
+   another logo the plugin has a list. Delete the two rules for Discord's own logo */
+#home #home-face node { display: none; }
+#home #mana-tooltip-hover::before { content: ""; position: absolute; left: 8px; top: 11px; color: #d6d6d6; font-family: "discord-rice icons"; font-size: 24px; line-height: 24px; }
+
+/* plain folders: one folder icon on a tile in place of the four small server pictures. Delete the three
+   rules for Discord's own folders */
+#folder node { display: none; }
+#folder #mana-tooltip-hover { background: #ffffff0f; border-radius: 8px; }
+#folder #mana-tooltip-hover::before { content: ""; position: absolute; left: 10px; top: 10px; color: #a3a3a3; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }
 #sidebar-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; border-radius: 0; }
 #guild-header-row { border-color: var(--rice-line); border-width: 0 0 1px 0; }
 #member-list-aside { background: #00000000; border-color: var(--rice-line); border-width: 0 0 0 1px; }
@@ -119,10 +139,10 @@ BalanceWidgetPill > div { margin-right: 336px; } /* the Quests page's header */
 /* the user panel: flat, under the channel list only, with a line above it. 72px is the server list's
    width; the 56px gives back what the panel loses by starting there */
 #user-panels-host { left: 72px; bottom: 0; padding-right: 56px; }
-#user-panels { background: #00000000; border-radius: 0; border-color: var(--rice-line); border-width: 1px 1px 0 0; }
-/* room for the name: narrower arrows next to the mute and deafen buttons */
+#user-panels { background: #00000000; border-radius: 0; border-color: var(--rice-line); border-width: 1px 1px 0 0; padding-left: 0; padding-right: 0; }
+/* room for the name: narrower arrows next to the mute and deafen buttons, and no spare room at the sides */
 #mute-chevron, #deafen-chevron { width: 16px; }
-#account-row { gap: 2px; }
+#account-row { gap: 0; padding-left: 4px; padding-right: 2px; }
 
 /* the chat bar: a prompt on the wallpaper, with a line above it */
 #composer-area { padding: 0; margin: 0; }
@@ -137,7 +157,7 @@ BalanceWidgetPill > div { margin-right: 336px; } /* the Quests page's header */
 GiftIcon > div { display: var(--param-gift); }
 #apps { display: var(--param-apps); }
 #sticker { display: var(--param-sticker); }
-#dm-nitro-row, #dm-shop-row, #dm-quests { display: var(--param-store); }
+#dm-nitro-row, #dm-shop-row, #dm-quests, #quest-bar { display: var(--param-store); }
 #rail-add { display: var(--param-addserver); }
 #rail-discover { display: var(--param-discover); }
 

@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.3.0
+// @version 0.4.0
 // @author Plyxen
 // @platform desktop
 
@@ -8,7 +8,7 @@
 // betterdiscord.
 //
 // What it does: it applies the discord-rice look itself, and puts a button in the channel header that opens
-// the discord-rice window, where every switch acts at once (about, look, wallpaper, hide). It asks for no
+// the discord-rice window, where every switch acts at once (about, look, wallpaper, hide, servers). It asks for no
 // permissions, so it cannot read messages, use your account or reach the web.
 //
 // Why the plugin applies the look and not a theme file: Sunbird gives a plugin no way to change a theme
@@ -25,8 +25,16 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.3.0";
-const TABS = ["about", "look", "wallpaper", "hide"];
+const PLUGIN_VERSION = "0.4.0";
+const TABS = ["about", "look", "wallpaper", "hide", "servers"];
+// The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
+// built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
+const ICONS = [
+  "folder", "arch", "alpine", "artix", "cachyos", "debian", "endeavouros", "fedora", "garuda", "gentoo",
+  "kali", "manjaro", "mint", "nixos", "nobara", "opensuse", "popos", "tux", "ubuntu", "void", "zorin",
+];
+/** The character a drawing has in the icon font. */
+const icon = (/** @type {string} */ name) => String.fromCharCode(0xe000 + Math.max(ICONS.indexOf(name), 0));
 const WALLPAPER_FILE = "discord-rice-wallpaper.jpg";
 
 const store = phoenix.storage;
@@ -42,6 +50,9 @@ const DEFAULTS = {
   greyDots: true,
   narrowServers: true,
   drag: "edge", // edge | grip
+  // servers
+  homeIcon: "arch", // discord, or one of ICONS but the folder
+  plainFolders: true,
   // wallpaper: the dim is a black layer this plugin draws over the picture; blur and grain go into the
   // Quick CSS block
   dim: 0.5,
@@ -49,6 +60,7 @@ const DEFAULTS = {
   grain: true,
   // hide
   hideStore: true,
+  hideQuestBar: true,
   hideGift: true,
   hideApps: true,
   hideSticker: false,
@@ -105,8 +117,8 @@ function lookCss() {
     ? `#app-body { margin-left: -20px; }
 #rail-nav { left: 20px; width: 52px; min-width: 52px; max-width: 52px; }
 #rail, #rail-list { width: 52px; min-width: 52px; max-width: 52px; }
-#rail-list #mana-tooltip-hover { width: 40px; height: 40px; }
-#home, #guild, #folder, #rail-add, #rail-discover { padding-left: 0; padding-right: 20px; }
+#rail-list #mana-tooltip-hover { left: 6px; width: 40px; height: 40px; }
+#home, #udm, #guild, #folder, #rail-add, #rail-discover { padding-left: 0; padding-right: 20px; }
 #home { top: 4px; }`
     : "";
   // dragging the window. Discord has one strip that drags it, and a button under that strip can't be
@@ -117,7 +129,20 @@ function lookCss() {
   const drag = grip
     ? `#frame-drag { top: 0; left: auto; right: 170px; width: 100px; height: 48px; min-height: 48px; }
 #frame-drag::before { content: "⠿"; position: absolute; left: 42px; top: 14px; color: #ffffff3d; font-family: "Iosevka"; font-size: 16px; line-height: 20px; }`
-    : `#frame-drag { top: 0; left: 0; right: 0; height: 10px; min-height: 10px; }`;
+    : `#frame-drag { top: 0; left: 0; right: 0; height: 16px; min-height: 16px; }`;
+  // the home button: a distro logo in place of Discord's, on the tile Discord draws. "node" is every box
+  // inside that is not a container, here Discord's own icon
+  const home =
+    options.homeIcon !== "discord" && ICONS.indexOf(options.homeIcon) > 0
+      ? `#home #home-face node { display: none; }
+#home #mana-tooltip-hover::before { content: "${icon(options.homeIcon)}"; position: absolute; left: 8px; top: ${options.narrowServers ? 11 : 17}px; color: #d6d6d6; font-family: "discord-rice icons"; font-size: 24px; line-height: 24px; }`
+      : "";
+  // plain folders: one folder icon on a tile in place of the four small server pictures
+  const folders = options.plainFolders
+    ? `#folder node { display: none; }
+#folder #mana-tooltip-hover { background: #ffffff0f; border-radius: 8px; }
+#folder #mana-tooltip-hover::before { content: "${icon("folder")}"; position: absolute; left: ${options.narrowServers ? 10 : 14}px; top: ${options.narrowServers ? 10 : 14}px; color: #a3a3a3; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }`
+    : "";
   // the wallpaper's dim: black over the picture and under everything else, as see-through as the slider says
   const dim = Math.round(Math.min(Math.max(options.dim, 0), 1) * 255)
     .toString(16)
@@ -145,6 +170,7 @@ function lookCss() {
 
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-Regular.ttf"); }
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-SemiBold.ttf"); }
+@font-face { font-family: "discord-rice icons"; src: url("fonts/discord-rice-icons.ttf"); }
 ${font}
 
 #workspace > #app-title { position: absolute; top: 8px; right: -20px; width: 120px; height: 32px; background: #00000000; padding: 0; margin: 0; }
@@ -168,6 +194,8 @@ ${dots}
 
 #rail-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; }
 ${servers}
+${home}
+${folders}
 #sidebar-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; border-radius: 0; }
 #guild-header-row { border-color: var(--rice-line); border-width: 0 0 1px 0; }
 #member-list-aside { background: #00000000; border-color: var(--rice-line); border-width: 0 0 0 1px; }
@@ -182,7 +210,7 @@ ${servers}
 #composer-scroller { padding-left: 30px; }
 #composer-scroller::before { content: "❯"; position: absolute; left: 14px; top: 16px; color: #d6d6d6; font-family: "Iosevka"; font-size: 18px; font-weight: 600; line-height: 20px; }
 
-${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(options.hideGift, "GiftIcon > div")}${hide(options.hideApps, "#apps")}${hide(options.hideSticker, "#sticker")}${hide(options.hideStore, "#dm-nitro-row, #dm-shop-row, #dm-quests")}${hide(options.hideAddServer, "#rail-add")}${hide(options.hideDiscover, "#rail-discover")}
+${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(options.hideGift, "GiftIcon > div")}${hide(options.hideApps, "#apps")}${hide(options.hideSticker, "#sticker")}${hide(options.hideStore, "#dm-nitro-row, #dm-shop-row, #dm-quests")}${hide(options.hideQuestBar, "#quest-bar")}${hide(options.hideAddServer, "#rail-add")}${hide(options.hideDiscover, "#rail-discover")}
 #user-settings-* { background: #181818; }
 #user-settings-content-anchor, #user-settings-content { background: #141414; }
 #user-settings-search { background: #ffffff0a; }
@@ -427,11 +455,10 @@ function sections() {
     }
     rows.push(
       toggle("greyDots", "grey window dots", "instead of yellow / green / red. the close dot still turns red under the mouse."),
-      toggle("narrowServers", "narrow server list", "52px with smaller icons, as in the old rice. off is Discord's 72px."),
       {
         type: "select",
         title: "drag the window by",
-        description: "Discord lets one strip drag the window, and a button under it can't be pressed. so: the top edge of the whole window, or a grip next to the window dots.",
+        description: "Discord lets one strip drag the window, and a button under it can't be pressed. so: a thin strip along the top edge of the whole window, or a grip next to the window dots.",
         value: options.drag,
         options: [
           { label: "its top edge", value: "edge" },
@@ -528,18 +555,43 @@ function sections() {
     ];
   }
 
+  if (tab === "servers") {
+    return [
+      { type: "text", title: "# servers", text: "the server list. changes show straight away." },
+      {
+        type: "select",
+        title: "home icon",
+        description: "your distro's logo on the home button, or Discord's own.",
+        value: options.homeIcon,
+        options: [{ label: "discord's own", value: "discord" }, ...ICONS.slice(1).map(name => ({ label: name, value: name }))],
+        onChange: value => {
+          setOption("homeIcon", value === "discord" || ICONS.indexOf(value) > 0 ? value : "arch");
+          applySoon();
+          redraw();
+        },
+      },
+      toggle("narrowServers", "narrow server list", "52px with smaller icons, as in the old rice. off is Discord's 72px."),
+      toggle("plainFolders", "plain folders", "a folder shows a folder icon instead of four small server pictures."),
+      toggle("hideAddServer", "hide the add a server button", "the + under your servers. hidden, an invite link still joins a server."),
+      toggle("hideDiscover", "hide the discover button", "the compass under your servers."),
+      {
+        type: "text",
+        text: "not in Phoenix yet: hiding single servers, a look per folder, grey server icons. Sunbird's rules can't tell one server or folder from another.",
+      },
+    ];
+  }
+
   if (tab === "hide") {
     return [
       { type: "text", title: "# hide", text: "on = hidden. changes show straight away." },
       toggle("hideStore", "nitro, shop and quests", "the three rows at the top of the DM list."),
+      toggle("hideQuestBar", "quest bar", "the quest card above your name."),
       toggle("hideGift", "gift button", "in the chat bar."),
       toggle("hideApps", "apps button", "in the chat bar."),
       toggle("hideSticker", "sticker button", "in the chat bar."),
       toggle("hideBell", "notification bell", "in the channel header. right-click a channel for its notification settings."),
       toggle("hideInbox", "inbox button", "next to the window dots."),
       toggle("hideCalls", "call buttons in DMs", "the voice and video call buttons in a DM's header. Sunbird hides both or neither."),
-      toggle("hideAddServer", "add a server button", "the + under your servers. hidden, an invite link still joins a server."),
-      toggle("hideDiscover", "discover button", "the compass under your servers."),
     ];
   }
 
@@ -549,8 +601,8 @@ function sections() {
     {
       type: "text",
       text:
-        "not in Phoenix yet, because Sunbird has no way to do them: the home logos, folder looks, per-server " +
-        "hiding, glass menus, the solid bar on the selected channel, times in [brackets].",
+        "not in Phoenix yet, because Sunbird has no way to do them: a look per folder, per-server hiding, " +
+        "glass menus, the solid bar on the selected channel, times in [brackets].",
     },
     {
       type: "buttons",
@@ -586,7 +638,7 @@ function header() {
 
 /** The title, as wide for every tab (no-break spaces after the short names), so the tabs stay put. */
 function title() {
-  return `discord-rice  ~/.config/discord-rice/${`${tab}.conf`.padEnd(14, "\u00a0")}`;
+  return `~/.config/discord-rice/${`${tab}.conf`.padEnd(14, "\u00a0")}`;
 }
 
 function redraw() {
