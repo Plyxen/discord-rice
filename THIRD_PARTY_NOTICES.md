@@ -58,6 +58,8 @@ SOFTWARE.
 
 Built by `phoenix/tools/build-icons.py` from the drawings in `discord-rice.theme.css`: the distro logos from Simple Icons (CC0; https://simpleicons.org), each a trademark of its distribution, and the theme's own folder drawing. The font is not affiliated with or endorsed by any of the distributions.
 
+`phoenix/fonts/discord-rice-tiles.ttf`, built by the same script, holds two rounded squares of the project's own and nothing from anyone else.
+
 ## Not shipped, only credited
 
 - **Iosevka** by Belleve Invis (SIL Open Font License 1.1) is loaded from jsDelivr by the theme for the old Discord, not included in it. The Phoenix theme does ship it: see below.

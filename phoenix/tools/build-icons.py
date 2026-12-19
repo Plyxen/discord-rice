@@ -1,8 +1,12 @@
-"""Builds phoenix/fonts/discord-rice-icons.ttf: the home logos and the folder icon as a small font.
+"""Builds two small fonts in phoenix/fonts: discord-rice-icons.ttf, the home logos and the folder icon, and
+discord-rice-tiles.ttf, the rounded squares under the home button and the folders.
 
 Sunbird's theme rules can draw text but not pictures, so the drawings the old theme uses as masks become
 glyphs here. They are read from discord-rice.theme.css (the `--<name>-logo` and `--folder-glyph` lines), so
-that file stays the one place they live. Needs fonttools (`pip install fonttools`).
+that file stays the one place they live. The tiles are made here: rounded squares for the server list,
+because Sunbird shrinks every corner under 24px with the theme's corner size and text is the one thing it
+leaves alone. They are a font of their own because Sunbird reads a font file once: a Discord that was
+running with the icon font would not see characters added to it. Needs fonttools (`pip install fonttools`).
 
     python phoenix/tools/build-icons.py
 
@@ -33,6 +37,21 @@ NAMES = [
 ]
 
 
+def tile(size: float, radius: float) -> tuple[float, list[str]]:
+    """A square of `size` with corners of `radius`, as a drawing: Discord's folder tile is 48 with 16, its
+    buttons 40 with 12."""
+    s, r, k = size, radius, radius * 0.5523  # k: how far a corner's curve handles reach
+    path = (
+        f"M{r} 0H{s - r}C{s - r + k} 0 {s} {r - k} {s} {r}V{s - r}C{s} {s - r + k} {s - r + k} {s} {s - r} {s}"
+        f"H{r}C{r - k} {s} 0 {s - r + k} 0 {s - r}V{r}C0 {r - k} {r - k} 0 {r} 0Z"
+    )
+    return size, [path]
+
+
+TILES = {"tile16": tile(48, 16), "tile12": tile(40, 12)}
+TILES_OUT = ROOT / "phoenix" / "fonts" / "discord-rice-tiles.ttf"
+
+
 def drawings(css: str) -> dict[str, tuple[float, list[str]]]:
     """name -> (viewBox size, path data) for every drawing in the theme."""
     found = {}
@@ -46,16 +65,11 @@ def drawings(css: str) -> dict[str, tuple[float, list[str]]]:
     return found
 
 
-def main() -> None:
-    found = drawings(THEME.read_text(encoding="utf-8"))
-    missing = [name for name in NAMES if name not in found]
-    extra = [name for name in found if name not in NAMES]
-    if missing or extra:
-        sys.exit(f"not in the theme: {missing}; not in NAMES: {extra}")
-
+def build(out: Path, family: str, names: list[str], found: dict[str, tuple[float, list[str]]]) -> None:
+    """Writes a font with one character per name, from U+E000 on, each drawing filling the em square."""
     glyphs = {".notdef": TTGlyphPen(None).glyph()}
     cmap = {}
-    for index, name in enumerate(NAMES):
+    for index, name in enumerate(names):
         size, paths = found[name]
         pen = TTGlyphPen(None)
         # SVG's y grows downwards, a font's upwards; the drawing fills the em square
@@ -74,14 +88,24 @@ def main() -> None:
     # the em square is the whole line, so a glyph fills a box of font-size by font-size
     builder.setupHorizontalHeader(ascent=EM, descent=0)
     builder.setupOS2(sTypoAscender=EM, sTypoDescender=0, sTypoLineGap=0, usWinAscent=EM, usWinDescent=0)
-    builder.setupNameTable({"familyName": "discord-rice icons", "styleName": "Regular"})
+    builder.setupNameTable({"familyName": family, "styleName": "Regular"})
     builder.setupPost()
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    builder.save(OUT)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    builder.save(out)
 
-    print(f"{OUT.relative_to(ROOT)}: {OUT.stat().st_size} bytes")
-    for index, name in enumerate(NAMES):
+    print(f"{out.relative_to(ROOT)}: {out.stat().st_size} bytes")
+    for index, name in enumerate(names):
         print(f"  U+{FIRST + index:04X}  {name}")
+
+
+def main() -> None:
+    found = drawings(THEME.read_text(encoding="utf-8"))
+    missing = [name for name in NAMES if name not in found]
+    extra = [name for name in found if name not in NAMES]
+    if missing or extra:
+        sys.exit(f"not in the theme: {missing}; not in NAMES: {extra}")
+    build(OUT, "discord-rice icons", NAMES, found)
+    build(TILES_OUT, "discord-rice tiles", list(TILES), TILES)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.6.0
+// @version 0.7.0
 // @author Plyxen
 // @platform desktop
 
@@ -25,6 +25,12 @@
 //    see Sunbird's Quick CSS. So the wallpaper is then a block of Quick CSS, which the wallpaper tab writes
 //    for you to paste once (Settings > Sunbird > Themes > Quick CSS).
 //
+// The discord-rice window is laid out like the old rice's (its own title bar, tabs down the side, boxes,
+// sliders, a status bar) by rules that go with the look. Sunbird takes a theme file or a plugin's rules, not
+// both, so the laid-out window needs the second way: while the look comes through the theme file the window
+// is a plain one. With the wallpaper in Quick CSS nothing is lost by the second way, so the plugin takes it
+// whenever the window is open.
+//
 // Next to this plugin, in Sunbird's themes folder: discord-rice.theme.css, discord-rice-wallpaper.jpg and
 // the fonts folder. The theme file also works without this plugin, with its options behind the cog in
 // Sunbird's Themes tab. With the plugin, leave that cog alone: the plugin puts its own choices back
@@ -32,7 +38,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.6.0";
+const PLUGIN_VERSION = "0.7.0";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -126,7 +132,7 @@ function fileOptions() {
     dim: Math.min(Math.max(options.dim, 0), 1),
     blur: options.blur,
     grain: options.grain,
-    dots: "#8a8a8a",
+    dots: "#808080",
     bell: shown(options.hideBell),
     inbox: shown(options.hideInbox),
     gift: shown(options.hideGift),
@@ -196,31 +202,200 @@ function applyFile(themes) {
 }
 
 // ---------------------------------------------------------------------------------------------------
+// the old theme's colours. Discord builds its look from named colours, and Sunbird hands a theme's
+// "--name" straight to Discord, so the old theme's table carries over name for name.
+
+/** A colour as OKLCH: lightness 0-1, chroma, hue in degrees. */
+function toOklch(/** @type {string} */ hex) {
+  const [r, g, b] = [1, 3, 5].map(at => {
+    const v = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(a, bb), (Math.atan2(bb, a) * 180) / Math.PI];
+}
+
+/** An OKLCH colour as #rrggbb. */
+function fromOklch(/** @type {number} */ lightness, /** @type {number} */ chroma, /** @type {number} */ hue) {
+  const a = chroma * Math.cos((hue * Math.PI) / 180);
+  const b = chroma * Math.sin((hue * Math.PI) / 180);
+  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return `#${[
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ]
+    .map(v => {
+      const c = Math.min(Math.max(v, 0), 1);
+      return Math.round((c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055) * 255)
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+}
+
+/**
+ * A colour of the old theme that follows the chosen colour: that colour's hue at the old theme's own
+ * lightness, with the chroma held down, so only the hue is taken. `grey` is what it is with no colour chosen.
+ */
+function tint(/** @type {number} */ lightness, /** @type {number} */ cap, /** @type {string} */ grey) {
+  if (options.colours !== "custom") return grey;
+  const [, chroma, hue] = toOklch(accent());
+  return fromOklch(lightness, Math.min(chroma, cap), hue);
+}
+
+/** The old theme's colour table, as Discord's own names. */
+function colours() {
+  const ink = "#141414";
+  const bright = "#fafafa";
+  const strong = "#ebebeb";
+  const fg = "#d6d6d6";
+  const dim = "#a3a3a3";
+  const faint = "#808080";
+  const hover = "#ffffff0f";
+  const raised = "#ffffff14";
+  const active = "#ffffff1a";
+  const pressed = "#ffffff24";
+  const edgeFaint = "#ffffff0d";
+  const edge = "#ffffff14";
+  const edgeStrong = "#ffffff24";
+  const buttonEdge = "#ffffff1f";
+  const red = "#df7e86";
+  const green = "#6bbc89";
+  const yellow = "#d2af67";
+  const bar = tint(0.877, 0.09, "#d6d6d6");
+  const channelBar = tint(0.716, 0.09, "#a3a3a3");
+  const link = tint(0.84, 0.1, "#bacde1");
+  const each = (/** @type {string} */ stem) => ["default", "hover", "active"].map(state => `${stem}-${state}`);
+  /** @type {[colour: string, names: string[]][]} */
+  const table = [
+    // text and icons
+    [fg, ["content-inventory-overlay-text-secondary", "input-text-default", "input-text-error-default", "reaction-text-default", "text-default"]],
+    [fg, ["control-icon-only-icon-active", "control-icon-only-icon-hover", "icon-strong", "interactive-icon-active", "interactive-icon-hover", "interactive-text-hover"]],
+    [strong, ["app-message-embed-secondary-text", "content-inventory-overlay-text-primary", "reaction-text-active", "reaction-text-hover", "text-strong"]],
+    [dim, ["channels-default", "header-secondary", "text-subtle", "textbox-markdown-syntax", "channel-icon", "control-icon-only-icon-default", "icon-default", "icon-link", "icon-subtle", "interactive-icon-default", "interactive-text-default"]],
+    [faint, ["channel-text-area-placeholder", "chat-text-muted", "input-placeholder-text-default", "text-muted", "interactive-text-muted", "gradient-progress-pill-background", "icon-muted", "interactive-muted", "spine-default"]],
+    [link, ["mention-foreground", "text-brand", "text-feedback-info", "text-link"]],
+    [bright, ["button-outline-primary-text", "reaction-text-reacted-default"]],
+    // the selected channel: the old theme's solid bar with dark words on it
+    [channelBar, ["interactive-background-selected"]],
+    [ink, ["interactive-text-active"]],
+    // what lights up under the mouse and when pressed
+    ["#ffffff08", ["message-background-hover"]],
+    [hover, ["background-mod-muted", "background-mod-subtle", "control-icon-only-background-hover", "interactive-background-hover", "reaction-background-default", "user-profile-background-hover", "user-profile-overlay-background-hover"]],
+    [raised, ["background-accent", "background-mod-normal", "control-critical-secondary-background-default", "control-secondary-background-default", "checkbox-background-default", "radio-background-default", "switch-background-default", "switch-background-hover", "badge-secondary-background", "progressbar-track-background", "slider-track-background"]],
+    [active, ["control-icon-only-background-active", "interactive-background-active", "reaction-background-active", "reaction-background-hover"]],
+    [pressed, ["background-mod-strong", "content-inventory-media-seekbar-container", "scrollbar-auto-thumb", "scrollbar-thin-thumb", "control-critical-secondary-background-hover", "control-secondary-background-hover", "checkbox-background-hover", "radio-background-active", "radio-background-hover"]],
+    ["#ffffff33", ["control-critical-secondary-background-active", "control-secondary-background-active"]],
+    ["#00000000", ["scrollbar-auto-track", "scrollbar-thin-track"]],
+    // buttons: light, with dark words
+    [tint(0.908, 0.09, "#e0e0e0"), ["control-primary-background-default", "checkbox-background-selected-hover", "radio-background-selected-hover"]],
+    [tint(0.845, 0.09, "#cccccc"), ["control-primary-background-hover"]],
+    [tint(0.781, 0.09, "#b8b8b8"), ["control-primary-background-active"]],
+    [bar, ["control-brand-foreground", "switch-thumb-icon-active", "checkbox-background-selected-default", "radio-background-selected-default", "switch-background-selected-default", "switch-background-selected-hover", "background-brand", "badge-primary-background", "badge-primary-border", "progressbar-indicator-background"]],
+    [ink, [...each("control-primary-icon"), ...each("control-primary-text"), ...each("control-critical-primary-icon"), ...each("control-critical-primary-text"), ...each("control-expressive-icon"), ...each("control-expressive-text"), ...each("control-overlay-primary-icon"), ...each("control-overlay-primary-text")]],
+    [ink, ["notice-text-critical", "notice-text-info", "notice-text-positive", "notice-text-warning", "text-overlay-light", "switch-thumb-background-selected-default", "switch-thumb-icon-default", "checkbox-icon-active", "radio-thumb-background-active", "badge-critical-text", "badge-expressive-text", "badge-notification-text", "badge-primary-text", "badge-success-text", "badge-warning-text"]],
+    [fg, [...each("control-secondary-icon"), ...each("control-secondary-text"), ...each("control-overlay-secondary-icon"), ...each("control-overlay-secondary-text"), "control-expressive-background-active", "control-overlay-primary-background-active", "input-border-active", "badge-secondary-text", "reaction-border-reacted-default"]],
+    [bright, ["control-expressive-background-default", "control-overlay-primary-background-default", "badge-expressive-background"]],
+    [strong, ["control-expressive-background-hover", "control-overlay-primary-background-hover"]],
+    [dim, ["switch-thumb-background-default"]],
+    ["#00000080", ["control-overlay-secondary-background-default"]],
+    ["#00000099", ["control-overlay-secondary-background-hover"]],
+    ["#00000066", ["control-overlay-secondary-background-active"]],
+    // lines
+    [edge, ["app-frame-border", "border-feedback-critical", "border-focus", "border-normal", "border-strong", "border-subtle", "user-profile-border", "user-profile-toolbar-border", "input-border-hover", "checkbox-border-active", "checkbox-border-default", "checkbox-border-hover", "radio-border-active", "radio-border-default", "radio-border-hover", "switch-border-default", "reaction-border-active"]],
+    [edgeFaint, ["border-muted", ...each("control-critical-secondary-border"), "control-icon-only-border-active", "control-icon-only-border-hover", ...each("control-overlay-secondary-border"), ...each("control-secondary-border"), "input-border-default", "switch-border-selected-default", "reaction-border-default", "reaction-border-hover"]],
+    [edgeStrong, ["switch-border-hover", "switch-border-selected-hover"]],
+    [buttonEdge, [...each("control-critical-primary-border"), ...each("control-expressive-border"), ...each("control-overlay-primary-border"), ...each("control-primary-border"), "checkbox-border-selected-default", "checkbox-border-selected-hover", "radio-border-selected-default", "radio-border-selected-hover"]],
+    // status, softened: red, green and yellow as the old theme has them
+    [red, ["icon-status-dnd", "icon-voice-muted", "status-danger", "text-status-dnd", "input-border-error-default", "background-feedback-notification", "badge-critical-background", "badge-notification-background", ...each("control-critical-secondary-icon"), ...each("control-critical-secondary-text")]],
+    [green, ["icon-status-online", "status-online", "status-positive", "status-positive-background", "text-status-online", "badge-success-background"]],
+    [yellow, ["icon-status-idle", "status-warning", "text-status-idle", "badge-warning-background"]],
+    [faint, ["icon-status-offline", "text-status-offline"]],
+    ["#5be479", ["status-speaking"]],
+    ["#ce6e77", ["control-critical-primary-background-default"]],
+    ["#bd5f69", ["control-critical-primary-background-hover"]],
+    ["#ac505b", ["control-critical-primary-background-active"]],
+    ["#f08d95", ["icon-feedback-critical", "text-feedback-critical"]],
+    ["#7bcc98", ["icon-feedback-positive", "text-feedback-positive"]],
+    ["#e2bf76", ["icon-feedback-warning", "text-feedback-warning"]],
+    ["#8fbee0", ["icon-feedback-info"]],
+    ["#ce6e77", ["notice-background-critical"]],
+    ["#5bac7a", ["notice-background-positive"]],
+    ["#c1a057", ["notice-background-warning"]],
+    ["#709fbf", ["notice-background-info"]],
+    ["#df7e8633", ["background-code-deletion", "background-feedback-critical"]],
+    ["#6bbc8933", ["background-code-addition", "background-feedback-positive"]],
+    ["#d2af6733", ["background-feedback-warning"]],
+    ["#7faed033", ["background-feedback-info"]],
+    ["#df7e861a", ["input-background-error-default"]],
+    ["#6bbc891a", ["polls-victor-fill"]],
+    // messages that name you, replies, reactions you gave
+    ["#d6d6d61a", ["mention-background", "polls-voted-fill"]],
+    ["#fafafa0d", ["message-mentioned-background-default"]],
+    ["#fafafa0a", ["message-mentioned-background-hover"]],
+    ["#d6d6d612", ["message-highlight-background-default"]],
+    ["#d6d6d60d", ["message-highlight-background-hover"]],
+    ["#d6d6d633", ["reaction-background-reacted-default"]],
+    ["#d6d6d64d", ["reaction-background-reacted-hover"]],
+    ["#000000b3", ["background-scrim"]],
+    ["#000000e6", ["background-scrim-lightbox"]],
+  ];
+  return table.map(([colour, names]) => names.map(name => `    --${name}: ${colour};`).join("\n")).join("\n");
+}
+
+// ---------------------------------------------------------------------------------------------------
 // the look, as Sunbird's theme rules, for when the theme file can't show it. The names after # are Discord's own and can change with an update:
 // a rule whose name is gone does nothing, and the rest keeps working.
 
+// The selected channel is the old theme's solid bar with dark words. Discord paints every selected row with
+// the same colour, and only a channel's name can be made dark, so the rows of the DM list get their bar
+// repainted faint ("::box" is what a part paints): there the words stay light.
 function lookCss() {
   const hide = (/** @type {boolean} */ hidden, /** @type {string} */ selector) =>
     hidden ? `${selector} { display: none; }\n` : "";
+  // window buttons: the old theme's dots, minimise yellow, maximise green, close red. Grey ones take their
+  // colour under the mouse. A dot has no colour of its own, so it is drawn in its button's
   const dots = options.greyDots
-    ? `#win-minimize::before, #win-maximize::before, #win-close::before { color: #8a8a8a; }`
-    : `#win-minimize::before { color: #febc2e; }
-#win-maximize::before { color: #28c840; }
-#win-close::before { color: #ff5f57; }`;
+    ? `#win-minimize, #win-maximize, #win-close { color: #808080; }
+#win-minimize:hover { color: #d2af67; }
+#win-maximize:hover { color: #6bbc89; }
+#win-close:hover { color: #df7e86; }`
+    : `#win-minimize { color: #d2af67; }
+#win-maximize { color: #6bbc89; }
+#win-close { color: #df7e86; }`;
   const font =
     options.font === "iosevka"
       ? `@font-face { font-family: "gg sans"; src: local("Iosevka"); }
 @font-face { font-family: "gg sans mono"; src: local("Iosevka"); }`
       : "";
   // the server list is 52px wide, not 72: Discord keeps 72px for it whatever its own width, so the whole
-  // body moves 20px to the left and the list 20px back to the right; the icons shrink from 48px to 40px
+  // body moves 20px to the left and the list 20px back to the right. Everything in the list is placed for
+  // 72px, so its rows move 10px to the left as one (the folder tiles and the line under the home button
+  // have no names of their own to move them by). Server pictures are 40px and folders 48px, 8px apart,
+  // with the home button 6px from the top.
+  // The tiles under the home button and the folders are characters of a font (fonts/discord-rice-tiles.ttf:
+  // U+E000 a 48px tile with 16px corners, U+E001 a 40px one with 12px), not boxes: Sunbird shrinks every
+  // corner under 24px with the corner size, a rule's own too, and leaves text alone. Text is drawn a
+  // twelfth of its size higher than its box, hence the "top" of each
+  const tile = (/** @type {number} */ size) =>
+    `content: "${size === 48 ? "\ue000" : "\ue001"}"; position: absolute; left: 0; top: ${size / 12}px; color: #ffffff0f; font-family: "discord-rice tiles"; font-size: ${size}px; line-height: ${size}px;`;
   const servers = options.narrowServers
     ? `#app-body { margin-left: -20px; }
 #rail-nav { left: 20px; width: 52px; min-width: 52px; max-width: 52px; }
 #rail, #rail-list { width: 52px; min-width: 52px; max-width: 52px; }
-#rail-list #mana-tooltip-hover { left: 6px; width: 40px; height: 40px; }
-#home, #udm, #guild, #folder, #rail-add, #rail-discover { padding-left: 0; padding-right: 20px; }
-#home { top: 4px; }`
+#rail-list > div:not([id]) { margin-left: -10px; margin-top: 4px; }
+#rail-list #mana-tooltip-hover { width: 40px; height: 40px; }
+#folder #mana-tooltip-hover { width: 48px; height: 48px; }
+#home { top: 2px; }
+#home #mana-tooltip-hover::before { ${tile(40)} }
+#home #mana-tooltip-hover:hover { background: #00000000; }`
     : "";
   // dragging the window. Discord has one strip that drags it, and a button under that strip can't be
   // pressed, so the strip is either the thin top edge of the whole window, or a grip with room of its own
@@ -231,18 +406,21 @@ function lookCss() {
     ? `#frame-drag { top: 0; left: auto; right: 170px; width: 100px; height: 48px; min-height: 48px; }
 #frame-drag::before { content: "⠿"; position: absolute; left: 42px; top: 14px; color: #ffffff3d; font-family: "Iosevka"; font-size: 16px; line-height: 20px; }`
     : `#frame-drag { top: 0; left: 0; right: 0; height: 16px; min-height: 16px; }`;
-  // the home button: a distro logo in place of Discord's, on the tile Discord draws. "node" is every box
-  // inside that is not a container, here Discord's own icon
+  // the home button: a distro logo in place of Discord's. "node" is every box inside that is not a
+  // container, here Discord's own icon. The logo has no colour of its own: it is drawn in the button's,
+  // which is brighter under the mouse
   const home =
     options.homeIcon !== "discord" && ICONS.indexOf(options.homeIcon) > 0
       ? `#home #home-face node { display: none; }
-#home #mana-tooltip-hover::before { content: "${icon(options.homeIcon)}"; position: absolute; left: 8px; top: ${options.narrowServers ? 11 : 17}px; color: #d6d6d6; font-family: "discord-rice icons"; font-size: 24px; line-height: 24px; }`
+#home #mana-tooltip-hover::after { content: "${icon(options.homeIcon)}"; position: absolute; left: 8px; top: ${options.narrowServers ? 10 : 17}px; font-family: "discord-rice icons"; font-size: 24px; line-height: 24px; }
+#home #mana-tooltip-hover { color: #d6d6d6; }
+#home #mana-tooltip-hover:hover { color: #fafafa; }`
       : "";
   // plain folders: one folder icon on a tile in place of the four small server pictures
   const folders = options.plainFolders
     ? `#folder node { display: none; }
-#folder #mana-tooltip-hover { background: #ffffff0f; border-radius: 8px; }
-#folder #mana-tooltip-hover::before { content: "${icon("folder")}"; position: absolute; left: ${options.narrowServers ? 10 : 14}px; top: ${options.narrowServers ? 10 : 14}px; color: #a3a3a3; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }`
+#folder #mana-tooltip-hover::before { ${tile(48)} }
+#folder #mana-tooltip-hover::after { content: "${icon("folder")}"; position: absolute; left: 15.5px; top: 15px; color: #bfbfbf; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }`
     : "";
   // the wallpaper's dim: black over the picture and under everything else, as see-through as the slider says
   const dim = Math.round(Math.min(Math.max(options.dim, 0), 1) * 255)
@@ -256,22 +434,20 @@ function lookCss() {
     --bg-elevated: #1c1c1cf2;
     --channeltextarea-background: #ffffff0a;
     --text-normal: #d6d6d6;
-    --text-muted: #a3a3a3;
     --ui-border-color: #ffffff1f;
-    --accent-color: ${accent()};
-    --background-mod-subtle: #ffffff0f;
-    --background-mod-normal: #ffffff1a;
-    --background-mod-strong: #ffffff29;
+    --accent-color: ${tint(0.877, 0.09, "#d6d6d6")};
     --background-modifier-hover: #ffffff0f;
     --background-modifier-active: #ffffff1a;
     --background-modifier-selected: #ffffff24;
     --radius-scale: ${(options.corners / 8).toFixed(3)};
     --rice-line: #ffffff1f;
+${colours()}
 }
 
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-Regular.ttf"); }
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-SemiBold.ttf"); }
 @font-face { font-family: "discord-rice icons"; src: url("fonts/discord-rice-icons.ttf"); }
+@font-face { font-family: "discord-rice tiles"; src: url("fonts/discord-rice-tiles.ttf"); }
 ${font}
 
 #workspace > #app-title { position: absolute; top: 8px; right: -20px; width: 120px; height: 32px; background: #00000000; padding: 0; margin: 0; }
@@ -288,8 +464,7 @@ ${drag}
 #win-minimize, #win-maximize, #win-close { width: 26px; height: 32px; background: #00000000; }
 #win-minimize::before, #win-maximize::before, #win-close::before { content: "●"; font-family: "Iosevka"; font-size: 22px; line-height: 22px; }
 ${dots}
-#win-minimize:hover, #win-maximize:hover { background: #ffffff1a; }
-#win-close:hover { background: #d0403c; }
+#win-minimize:hover, #win-maximize:hover, #win-close:hover { background: #00000000; }
 
 #workspace { background: #000000${dim}; }
 
@@ -299,6 +474,8 @@ ${home}
 ${folders}
 #sidebar-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; border-radius: 0; }
 #guild-header-row { border-color: var(--rice-line); border-width: 0 0 1px 0; }
+#mh.kchannel-list.*kcat-* { color: #ebebeb; }
+#dm-item #el::box, #dm-friends-row::box { background: #ffffff1f; }
 #member-list-aside { background: #00000000; border-color: var(--rice-line); border-width: 0 0 0 1px; }
 
 #user-panels-host { left: 72px; bottom: 0; padding-right: 56px; }
@@ -412,6 +589,20 @@ function wallpaperState() {
  */
 let showCalls = null;
 
+/**
+ * Whether the look should go the plugin's own way because the rice window is open: only that way can carry
+ * the rules that lay the window out. It needs the wallpaper in Quick CSS, or the window would cost the
+ * wallpaper for as long as it is open.
+ */
+function ownForWindow() {
+  if (!panel) return false;
+  try {
+    return (phoenix.themes?.quickCss() ?? "").includes("@shader background");
+  } catch {
+    return false;
+  }
+}
+
 function apply() {
   const themes = phoenix.themes;
   if (!themes || !themes.supported()) {
@@ -421,13 +612,15 @@ function apply() {
   const before = via;
   try {
     if (!options.on) {
-      themes.clear();
       via = "off";
-    } else if (applyFile(themes)) {
+      // the rice's own window keeps its layout while it is open
+      if (panel) themes.setCss(windowCss());
+      else themes.clear();
+    } else if (!ownForWindow() && applyFile(themes)) {
       via = "file";
     } else {
-      if (!themes.setCss(lookCss())) phoenix.log.warn("discord-rice: Sunbird took nothing from the look");
       via = "own";
+      if (!themes.setCss(lookCss() + windowCss())) phoenix.log.warn("discord-rice: Sunbird took nothing from the look");
     }
   } catch (error) {
     phoenix.ui.toast(`discord-rice: ${error}`);
@@ -455,7 +648,7 @@ function applySoon() {
     applyQueued = false;
     apply();
     // the window says which way the look went and where the wallpaper comes from
-    redraw();
+    updatePanel();
   });
 }
 
@@ -463,11 +656,16 @@ function applySoon() {
 // the window, drawn like the old rice's: a config file open in a terminal.
 //
 // Sunbird gives a JavaScript plugin a fixed set of rows for a window (text, a box of code, a row of
-// buttons, Discord's own switch, slider and dropdown), one under the other. The old rice's controls are
-// built from the nearest of those: a choice is a row of buttons with the chosen one lit, a tick box is a
-// button that reads "[x] name", a slider is "‹ ▮▮▮█▯▯▯ ›", a heading is a ruled line and the status bar
-// is a one-line box. What can't be built is the list of tabs down the left side: a plugin's rows can't
-// sit side by side, so the tabs are in the title bar.
+// buttons, a text box), one under the other. The window is built from those rows, and then laid out by
+// theme rules of its own: Sunbird's rules reach its own windows too, the body by "#sunbird-panel-<id>", a
+// row by its place in the body and a button by "#sunbird-modal-btn-<row>-<button>". So the row of tab
+// buttons becomes the list down the left side, a row of small buttons becomes a slider's blocks, a tick box
+// is a button without a box around it, and the last row is the status bar.
+//
+// Those rules travel with the plugin's own look. While the theme file shows the look instead, the plugin
+// can add no rules, and the window shows the same rows plainly, one under the other.
+
+/** @typedef {{ s: Phoenix.PageSection, css?: (row: string, index: number) => string }} Row */
 
 /** @type {Phoenix.FloatingPanelHandle | null} */
 let panel = null;
@@ -501,6 +699,59 @@ const HOME_ICONS = [
   "mint", "nixos", "nobara", "opensuse", "popos", "ubuntu", "void", "zorin", "tux", "discord",
 ];
 
+/** The old window's sizes: 880 by 600, a 37px title bar, a 168px list of tabs, names in a 125px column. */
+const WINDOW_WIDTH = 880;
+const WINDOW_HEIGHT = 600;
+const BAR = 37;
+const SIDE = 168;
+const NAMES = 125;
+const STATUS = 25;
+/** What Sunbird draws above a window's rows: its own title row and the space around it. */
+const SUNBIRD_HEAD = 41;
+/** Its colours, brightest text to faintest, then the lines and the selection. */
+const T1 = "#fafafa";
+const T2 = "#ebebeb";
+const T4 = "#a3a3a3";
+const T5 = "#808080";
+const LINE = "#ffffff1f";
+const SEL = "#d6d6d6";
+const INK = "#141414";
+const HOVER = "#ffffff0f";
+const NONE = "#00000000";
+const RED = "#df7e86";
+
+/** Whether the window's own layout rules are in force. */
+const styled = () => via !== "file";
+/** A button of the window, as a rule names it. */
+const button = (/** @type {number} */ row, /** @type {number} */ at) => `#sunbird-modal-btn-${row}-${at}`;
+/** Sunbird multiplies every corner by the corner size over 8, so one meant in pixels is written that much bigger. */
+const corner = (/** @type {number} */ px) =>
+  options.on && options.corners > 0 ? `${Math.round((px * 80) / options.corners) / 10}px` : `${px}px`;
+/** How wide words are in the window's font: Iosevka at 13px, where every character is 6.5px. */
+const wide = (/** @type {string} */ text) => Math.ceil(text.length * 6.5);
+/**
+ * Words drawn on a named part by a rule, in the old window's font. Discord's buttons bring a font, size and
+ * weight of their own that no rule reaches, so a laid-out button has a blank label and its words come from
+ * here. Without a colour they take the part's, and follow it under the mouse.
+ */
+const words = (/** @type {string} */ part, /** @type {string} */ text, /** @type {number} */ left, /** @type {number} */ top, more = "") =>
+  `${part} { content: "${text.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"; position: absolute; left: ${left}px; top: ${top}px; font-family: "Iosevka"; font-size: 13px; line-height: 19px; ${more} }`;
+/** A button's own box, emptied: what is left is a place to press. */
+const blank = (/** @type {string} */ id, /** @type {number} */ width, /** @type {number} */ height, more = "") =>
+  `${id} { width: ${width}px; min-width: 0; height: ${height}px; min-height: 0; padding: 0; border-width: 0; border-radius: 0; background: ${NONE}; ${more} }`;
+/** A button's label: its own in the plain window, blank where the rules draw it. */
+const label = (/** @type {string} */ text) => (styled() ? " " : text);
+/** One of a few: a thin box, filled when it is the chosen one. */
+const pill = (/** @type {string} */ id, /** @type {string} */ text, /** @type {boolean} */ chosen) => {
+  const shape = `width: ${wide(text) + 20}px; min-width: 0; height: 23px; min-height: 0; padding: 0; border-radius: ${corner(Math.min(options.corners, 3))};`;
+  return chosen
+    ? `${id}, ${id}:hover { ${shape} border: 1px solid ${SEL}; background: ${SEL}; color: ${INK}; }
+${words(`${id}::before`, text, 9, 2, "font-weight: 600;")}`
+    : `${id} { ${shape} border: 1px solid ${LINE}; background: ${NONE}; color: ${T4}; }
+${id}:hover { background: ${NONE}; border-color: #ffffff33; color: ${T2}; }
+${words(`${id}::before`, text, 9, 2)}`;
+};
+
 /** One option changed: keep it, show it, and draw the window again. */
 function change(/** @type {keyof typeof DEFAULTS} */ key, /** @type {unknown} */ value) {
   setOption(key, /** @type {never} */ (value));
@@ -508,91 +759,202 @@ function change(/** @type {keyof typeof DEFAULTS} */ key, /** @type {unknown} */
   redraw();
 }
 
-/**
- * A line of dim text.
- * @returns {Phoenix.PageSection}
- */
-function faint(/** @type {string} */ text) {
-  return { type: "text", title: text, text: "" };
-}
-
-/** "── name ─────": a heading's line. Iosevka's characters are all one width, so it can fill the window. */
+/** "── name ─────": a heading's line in the plain window. Iosevka's characters are all one width, so it can fill the page. */
 function rule(/** @type {string} */ name) {
   return `── ${name} ${"─".repeat(Math.max((options.font === "iosevka" && options.on ? 110 : 44) - name.length, 4))}`;
 }
 
-/** The two lines every tab starts with. */
-function lead(/** @type {string} */ text) {
-  return [{ type: "text", text: `# ${tab}` }, faint(text)];
-}
-
 /**
- * "[x] name": a tick box.
- * @param {keyof typeof DEFAULTS} key
- * @returns {Phoenix.PageButton}
+ * A line of dim text. `inset` moves it in from the left, under a control or a tick box's name.
+ * @returns {Row}
  */
-function box(key, /** @type {string} */ label) {
-  const on = options[key] === true;
-  return { label: `${on ? "[x]" : "[ ]"} ${label}`, onPress: () => change(key, !on) };
-}
-
-/**
- * A tick box on a line of its own, under what it does.
- * @param {keyof typeof DEFAULTS} key
- * @returns {Phoenix.PageSection}
- */
-function check(key, /** @type {string} */ label, /** @type {string} */ description = "") {
-  return { type: "buttons", title: description || undefined, buttons: [box(key, label)] };
-}
-
-/**
- * A heading with its tick boxes in a row.
- * @param {[key: keyof typeof DEFAULTS, label: string][]} boxes
- * @returns {Phoenix.PageSection}
- */
-function checks(/** @type {string} */ name, boxes) {
-  return { type: "buttons", title: rule(name), buttons: boxes.map(([key, label]) => box(key, label)) };
-}
-
-/**
- * One of a few: a row of buttons, the chosen one lit.
- * @param {keyof typeof DEFAULTS} key
- * @param {[value: string, text: string][]} choices
- * @returns {Phoenix.PageSection}
- */
-function choice(key, /** @type {string} */ label, /** @type {string} */ description, choices) {
+function faint(/** @type {string} */ text, inset = 0, above = 6) {
   return {
-    type: "buttons",
-    title: description ? `${label}\n${description}` : label,
-    buttons: choices.map(([value, text]) => ({
-      label: text,
-      primary: options[key] === value,
-      onPress: () => change(key, value),
-    })),
+    s: { type: "text", title: text, text: "" },
+    css: row => `${row} { margin-top: ${above}px; padding-left: ${inset}px; }\n${row} > div { color: ${T5}; }`,
+  };
+}
+
+/** A box of code with the box taken off: the one kind of row with a name, so rules can draw on it. */
+const bareCode = (/** @type {number} */ index, more = "") =>
+  `#sunbird-code-${index} { padding: 0; border-width: 0; border-radius: 0; background: ${NONE}; ${more} }`;
+
+/**
+ * A heading inside a tab: its name, and a line from there to the right edge.
+ * @returns {Row}
+ */
+function heading(/** @type {string} */ name) {
+  if (!styled()) return faint(rule(name), 0, 16);
+  return {
+    s: { type: "code", monospace: true, text: `── ${name}` },
+    css: (row, index) =>
+      `${row} { margin-top: 24px; margin-bottom: -4px; }
+${bareCode(index, `color: ${T5};`)}
+#sunbird-code-${index}::after { content: ""; position: absolute; left: ${Math.round((name.length + 4) * 6.25)}px; right: 0; top: 9px; height: 1px; background: ${LINE}; }`,
   };
 }
 
 /**
- * A slider drawn as blocks, one per value it stops at: ‹ ▮▮▮█▯▯▯ › 3px. The arrows step it, and so does a
- * press on the blocks, which starts over after the last one.
+ * What every tab starts with: "# name" and a line about it.
+ * @returns {Row[]}
+ */
+function lead(/** @type {string} */ text) {
+  if (!styled()) return [{ s: { type: "text", text: `# ${tab}` } }, faint(text, 0, 2)];
+  return [
+    {
+      s: { type: "code", monospace: true, text: " " },
+      css: (row, index) =>
+        `${bareCode(index, "height: 22px;")}
+${words(`#sunbird-code-${index}::before`, "#", 0, 0, `color: ${T5}; font-size: 15px; font-weight: 600; line-height: 22px;`)}
+${words(`#sunbird-code-${index}::after`, tab, 15, 0, `color: ${T1}; font-size: 15px; font-weight: 600; line-height: 22px;`)}`,
+    },
+    {
+      s: { type: "code", monospace: true, text },
+      css: (row, index) => `${row} { margin-top: 2px; }\n${bareCode(index, `color: ${T5};`)}`,
+    },
+  ];
+}
+
+/**
+ * "[x] name": a tick box, with what it does under its name.
+ * @param {keyof typeof DEFAULTS} key
+ * @returns {Row[]}
+ */
+function check(key, /** @type {string} */ name, /** @type {string} */ description = "") {
+  const on = options[key] === true;
+  const box = on ? "[x]" : "[ ]";
+  /** @type {Row[]} */
+  const rows = [
+    {
+      s: { type: "buttons", buttons: [{ label: label(`${box} ${name}`), onPress: () => change(key, !on) }] },
+      css: (row, index) =>
+        `${row} { margin-top: 10px; }
+${blank(button(index, 0), wide(`${box} ${name}`), 19)}
+${button(index, 0)}:hover { background: ${NONE}; }
+${words(`${button(index, 0)}::before`, box, 0, 1, on ? `color: ${T1}; font-weight: 600;` : `color: ${T5};`)}
+${words(`${button(index, 0)}::after`, name, 26, 1, `color: ${on ? T2 : T4};`)}`,
+    },
+  ];
+  if (description) rows.push(faint(description, styled() ? 26 : 0, styled() ? 2 : 0));
+  return rows;
+}
+
+/**
+ * A row with its name on the left, as the old window's settings are. Laid out, the name is drawn from the
+ * row's first button, one column to its left.
+ * @param {Phoenix.PageButton[]} buttons
+ * @param {(index: number) => string} look the rules for its buttons
+ * @returns {Row[]}
+ */
+function field(/** @type {string} */ name, /** @type {string} */ description, buttons, look, gap = 4, edge = 1) {
+  /** @type {Row[]} */
+  const rows = [
+    {
+      s: { type: "buttons", title: styled() ? undefined : name, buttons },
+      css: (row, index) =>
+        `${row} { margin-top: 14px; padding-left: ${NAMES}px; }
+${row} > div { gap: ${gap}px; align-items: center; }
+${look(index)}
+${words(`${button(index, 0)}::after`, name, -NAMES - edge, 2 - edge, `color: ${T2};`)}`,
+    },
+  ];
+  if (description) rows.push(faint(description, styled() ? NAMES : 0, edge ? 5 : 6));
+  return rows;
+}
+
+/**
+ * One of a few: a row of boxes, the chosen one filled.
+ * @param {keyof typeof DEFAULTS} key
+ * @param {[value: string, text: string][]} choices
+ * @returns {Row[]}
+ */
+function choice(key, /** @type {string} */ name, /** @type {string} */ description, choices) {
+  return field(
+    name,
+    description,
+    choices.map(([value, text]) => ({
+      label: label(text),
+      primary: !styled() && options[key] === value,
+      onPress: () => change(key, value),
+    })),
+    index => choices.map(([value, text], at) => pill(button(index, at), text, options[key] === value)).join("\n"),
+  );
+}
+
+/**
+ * A slider drawn as blocks, one per value it stops at: ‹ ▮▮▮█▯▯▯ › 3px. The arrows step it. Laid out, every
+ * block is a button of its own and a press on one goes straight there; plain, the blocks are one button that
+ * steps on and starts over after the last.
  * @param {keyof typeof DEFAULTS} key
  * @param {number[]} values
  * @param {(value: number) => string} show
- * @returns {Phoenix.PageSection}
+ * @returns {Row[]}
  */
-function range(key, /** @type {string} */ label, /** @type {string} */ description, values, show) {
+function range(key, /** @type {string} */ name, /** @type {string} */ description, values, show) {
   const value = Number(options[key]);
   const at = Math.max(0, values.findIndex(stop => stop >= value - 1e-9));
   const go = (/** @type {number} */ to) => change(key, values[Math.min(Math.max(to, 0), values.length - 1)]);
-  const cells = values.map((_, index) => (index < at ? "▮" : index === at ? "█" : "▯")).join("");
-  return {
-    type: "buttons",
-    title: description ? `${label}\n${description}` : label,
-    buttons: [
-      { label: "‹", onPress: () => go(at - 1) },
-      { label: `${cells}  ${show(values[at])}`, onPress: () => go(at === values.length - 1 ? 0 : at + 1) },
-      { label: "›", onPress: () => go(at + 1) },
+  const next = () => go(at === values.length - 1 ? 0 : at + 1);
+  if (!styled()) {
+    const cells = values.map((_, index) => (index < at ? "▮" : index === at ? "█" : "▯")).join("");
+    return field(
+      name,
+      description,
+      [
+        { label: "‹", onPress: () => go(at - 1) },
+        { label: `${cells}  ${show(values[at])}`, onPress: next },
+        { label: "›", onPress: () => go(at + 1) },
+      ],
+      () => "",
+    );
+  }
+  const last = values.length + 1;
+  const shown = show(values[at]);
+  return field(
+    name,
+    description,
+    [
+      { label: " ", onPress: () => go(at - 1) },
+      ...values.map((_, index) => ({ label: " ", onPress: () => go(index) })),
+      { label: " ", onPress: () => go(at + 1) },
+      { label: " ", onPress: next },
     ],
+    index =>
+      [
+        ...[0, last].map(
+          step =>
+            `${blank(button(index, step), 13, 19, `margin: 0 4px 0 ${step ? 4 : 0}px; color: ${T5};`)}
+${button(index, step)}:hover { background: ${NONE}; color: ${T1}; }
+${words(`${button(index, step)}::before`, step ? "›" : "‹", 2, 0)}`,
+        ),
+        ...values.map(
+          (_, cell) =>
+            `${blank(button(index, cell + 1), 9, 16)}
+${button(index, cell + 1)} { border-radius: ${corner(1)}; background: ${cell < at ? T4 : cell === at ? T1 : LINE}; }
+${button(index, cell + 1)}:hover { background: ${T2}; }`,
+        ),
+        `${blank(button(index, last + 1), Math.max(wide(shown), 33), 19)}
+${button(index, last + 1)}:hover { background: ${NONE}; }
+${words(`${button(index, last + 1)}::before`, shown, 0, 0, `color: ${T2};`)}`,
+      ].join("\n"),
+    2,
+    0,
+  );
+}
+
+/**
+ * A row of ordinary buttons, drawn as the old window's boxes.
+ * @param {Phoenix.PageButton[]} buttons
+ * @returns {Row}
+ */
+function actions(buttons) {
+  return {
+    s: {
+      type: "buttons",
+      buttons: styled() ? buttons.map(each => ({ ...each, label: " ", primary: false })) : buttons,
+    },
+    css: (row, index) =>
+      `${row} { margin-top: 14px; }\n${row} > div { gap: 4px; }\n${buttons.map((each, at) => pill(button(index, at), each.label, false)).join("\n")}`,
   };
 }
 
@@ -625,16 +987,88 @@ function aboutText() {
   return lines.join("\n");
 }
 
-/** What every tab ends with: the old rice's "reset defaults", which asks twice, and its status bar. */
-function foot() {
-  const shown = { file: "through the theme file", own: "by the plugin", off: "discord's own look" };
+/** Opens a tab. */
+function openTab(/** @type {string} */ name) {
+  tab = name;
+  resetArmed = false;
+  store.set("tab", name);
+  redraw();
+}
+
+/** Closes the window, and with it the rules that lay it out. */
+function closePanel() {
+  if (panel) panel.close();
+  panel = null;
+  apply();
+}
+
+/**
+ * The window's own title bar, in place of Sunbird's: the name, the file it pretends to edit, and a line
+ * under them. Only the laid-out window has it.
+ * @returns {Row[]}
+ */
+function bar() {
   return [
     {
+      s: { type: "code", monospace: true, text: " " },
+      css: (row, index) =>
+        `${row} { position: absolute; left: 0; right: 0; top: 0; }
+${bareCode(index, `height: ${BAR}px; border-color: ${LINE}; border-width: 0 0 1px 0;`)}
+${words(`#sunbird-code-${index}::before`, "discord-rice", 14, 8, `color: ${T1}; font-weight: 600;`)}
+${words(`#sunbird-code-${index}::after`, `~/.config/discord-rice/${tab}.conf`, 102, 8, `color: ${T5};`)}`,
+    },
+    {
+      s: { type: "buttons", buttons: [{ label: " ", onPress: closePanel }] },
+      css: (row, index) =>
+        `${row} { position: absolute; right: 8px; top: 7px; }
+${blank(button(index, 0), 24, 23, `border-radius: ${corner(Math.min(options.corners, 3))}; color: ${T4};`)}
+${button(index, 0)}:hover { background: ${HOVER}; color: ${T1}; }
+${words(`${button(index, 0)}::before`, "×", 8, 1, "font-size: 15px;")}`,
+    },
+  ];
+}
+
+/**
+ * The list of tabs: down the left side when the window is laid out, a row of buttons when it is plain.
+ * @returns {Row}
+ */
+function tabs() {
+  return {
+    s: {
+      type: "buttons",
+      buttons: TABS.map((name, index) => ({
+        label: label(`${index + 1}  ${name}`),
+        primary: !styled() && name === tab,
+        onPress: () => openTab(name),
+      })),
+    },
+    css: (row, index) =>
+      `${row} { position: absolute; left: 0; top: ${BAR - 1}px; bottom: ${STATUS}px; width: ${SIDE}px; padding: 8px 0; border-color: ${LINE}; border-width: 0 1px 0 0; }
+${row} > div { flex-direction: column; flex-wrap: nowrap; gap: 1px; }
+${TABS.map((name, at) => {
+  const id = button(index, at);
+  const chosen = name === tab;
+  return `${blank(id, SIDE - 1, 27, chosen ? `background: ${SEL}; color: ${INK};` : `color: ${T4};`)}
+${id}:hover { ${chosen ? `background: ${SEL}; color: ${INK};` : `background: ${HOVER}; color: ${T2};`} }
+${words(`${id}::before`, String(at + 1), 14, 3, `color: ${chosen ? "#1414148c" : T5};${chosen ? " font-weight: 600;" : ""}`)}
+${words(`${id}::after`, name, 31, 3, chosen ? "font-weight: 600;" : "")}`;
+}).join("\n")}`,
+  };
+}
+
+/**
+ * The old rice's "reset defaults", which asks twice: at the foot of the list of tabs.
+ * @returns {Row}
+ */
+function reset() {
+  const text = resetArmed ? "↺ sure? click again" : "↺ reset defaults";
+  return {
+    s: {
       type: "buttons",
       buttons: [
         {
-          label: resetArmed ? "↺ sure? click again" : "↺ reset defaults",
-          danger: resetArmed,
+          label: label(text),
+          danger: !styled() && resetArmed,
           onPress: () => {
             const turn = ++resetTurn;
             if (!resetArmed) {
@@ -651,69 +1085,90 @@ function foot() {
             for (const key of Object.keys(DEFAULTS)) setOption(/** @type {never} */ (key), /** @type {never} */ (DEFAULTS[key]));
             colourDraft = "";
             apply();
-            redraw();
+            updatePanel();
           },
         },
       ],
     },
-    {
-      type: "code",
-      monospace: true,
-      text: ` RICE  │  theme ${options.on ? "on" : "off"}  │  ${shown[via]}  │  discord-rice ${PLUGIN_VERSION}`,
-    },
-  ];
+    css: (row, index) =>
+      `${row} { position: absolute; left: 14px; bottom: ${STATUS + 8}px; }
+${blank(button(index, 0), SIDE - 28, 25, `color: ${resetArmed ? RED : T5};`)}
+${button(index, 0)}:hover { background: ${NONE}; color: ${resetArmed ? RED : T2}; }
+${words(`${button(index, 0)}::before`, text, 0, 4)}`,
+  };
 }
 
-/** @returns {Phoenix.PageSection[]} */
+/**
+ * The status bar along the bottom. Its "RICE" block and the version on the right are drawn by the window's
+ * rules, so the box itself leaves room for them.
+ * @returns {Row}
+ */
+function status() {
+  const shown = { file: "through the theme file", own: "by the plugin", off: "discord's own look" };
+  const state = `theme ${options.on ? "on" : "off"}`;
+  const small = `font-family: "Iosevka"; font-size: 12px; line-height: 17px;`;
+  return {
+    s: {
+      type: "code",
+      monospace: true,
+      text: styled() ? `${state}    ${shown[via]}` : ` RICE  │  ${state}  │  ${shown[via]}  │  discord-rice ${PLUGIN_VERSION}`,
+    },
+    css: (row, index) =>
+      `${row} { position: absolute; left: 0; right: 0; bottom: 0; }
+#sunbird-code-${index} { height: ${STATUS}px; padding: 3px 12px 3px 60px; border-radius: 0; border-color: ${LINE}; border-width: 1px 0 0 0; background: ${NONE}; color: ${T5}; }
+#sunbird-code-${index}::before { content: "RICE"; position: absolute; left: 0; top: 0; height: ${STATUS - 1}px; padding: 3px 12px 0 12px; background: ${SEL}; color: ${INK}; font-weight: 600; ${small} }
+#sunbird-code-${index}::after { content: "discord-rice ${PLUGIN_VERSION}"; position: absolute; right: 12px; top: 3px; color: ${T5}; ${small} }`,
+  };
+}
+
+/** @returns {Row[]} */
 function body() {
   if (tab === "look") {
-    /** @type {Phoenix.PageSection[]} */
+    /** @type {Row[]} */
     const rows = [
       ...lead("font, corners, colours and the window. changes show straight away."),
-      choice("font", "font", "iosevka is the terminal font the theme is drawn for. discord's own keeps iosevka for the prompt and the window dots.", [
+      ...choice("font", "font", "iosevka is the terminal font the theme is drawn for.", [
         ["iosevka", "iosevka"],
         ["discord", "discord's own"],
       ]),
-      range("corners", "corners", "avatars and pills stay round.", CORNERS, value => (value === 0 ? "sharp" : `${value}px`)),
-      choice("colours", "colours", "grey, or one colour of your own for buttons, links and pings.", [
+      ...range("corners", "corners", "avatars and pills stay round.", CORNERS, value => (value === 0 ? "sharp" : `${value}px`)),
+      ...choice("colours", "colours", "grey, or one colour of your own for buttons, links and pings.", [
         ["grey", "grey"],
         ["custom", "custom"],
       ]),
     ];
     if (options.colours === "custom") {
       rows.push({
-        type: "field",
-        title: "colour",
-        description: "as #rrggbb, like #7aa2f7. it applies once it is a full colour.",
-        value: colourDraft,
-        onInput: text => {
-          colourDraft = text;
-          if (/^#[0-9a-fA-F]{6}$/.test(text.trim())) {
-            setOption("colour", text.trim());
-            applySoon();
-          }
+        s: {
+          type: "field",
+          title: "colour",
+          description: "as #rrggbb, like #7aa2f7. it applies once it is a full colour.",
+          value: colourDraft,
+          onInput: text => {
+            colourDraft = text;
+            if (/^#[0-9a-fA-F]{6}$/.test(text.trim())) {
+              setOption("colour", text.trim());
+              applySoon();
+            }
+          },
         },
+        css: row => `${row} { margin-top: 14px; }`,
       });
     }
     rows.push(
-      faint(rule("window")),
-      check("greyDots", "grey window dots", "instead of yellow / green / red. the close dot still turns red under the mouse."),
-      choice(
-        "drag",
-        "drag the window by",
-        "a thin strip along the top edge of the whole window, or a grip next to the window dots.",
-        [
-          ["edge", "its top edge"],
-          ["grip", "a grip in the header"],
-        ],
-      ),
+      heading("window"),
+      ...check("greyDots", "grey window dots", "instead of yellow / green / red. they light up on hover."),
+      ...choice("drag", "drag window by", "a thin strip along the top edge of the whole window, or a grip next to the window dots.", [
+        ["edge", "its top edge"],
+        ["grip", "a grip in the header"],
+      ]),
     );
     return rows;
   }
 
   if (tab === "wallpaper") {
     const state = wallpaperState();
-    const status = {
+    const note = {
       file: "the wallpaper comes from the theme file. darken, blur and grain act at once, and there is nothing to paste.",
       over:
         "Sunbird's Quick CSS still holds a wallpaper block, and it goes over the theme file's: blur and grain stay as that block has them. " +
@@ -729,148 +1184,165 @@ function body() {
         : "Sunbird's shader-background plugin draws it from a block of Quick CSS, which only you can paste: " +
           "Settings > Sunbird > Themes > Quick CSS. darken acts at once; blur and grain are part of the block." +
           (whyOwn ? ` (a block, because ${whyOwn}.)` : "");
+    /** @type {Phoenix.PageButton[]} */
+    const buttons = [
+      {
+        label: "open themes folder",
+        onPress: () => {
+          try {
+            phoenix.themes?.openThemesDir();
+          } catch (error) {
+            phoenix.ui.toast(`discord-rice: ${error}`);
+          }
+        },
+      },
+      { label: "check again", onPress: redraw },
+    ];
+    if (via !== "file") {
+      buttons.unshift({
+        label: "copy the wallpaper block",
+        primary: state !== "set",
+        onPress: () => {
+          phoenix.ui.copy(wallpaperCss());
+          phoenix.ui.toast("copied. paste it into Quick CSS in Settings > Sunbird > Themes");
+        },
+      });
+    }
     return [
       ...lead("the picture behind everything."),
-      faint(`image: ${WALLPAPER_FILE} in Sunbird's themes folder. put any PNG or JPEG there under that name. ${about}`),
-      state === "set" || state === "file" ? faint(status[state]) : { type: "notice", title: "quick css", text: status[state] },
-      range("dim", "darken", "raise it if text gets hard to read.", DIM, value => `${Math.round(value * 100)}%`),
-      range("blur", "blur", "blurs the wallpaper, like a see-through terminal on hyprland or niri.", BLUR, value => (value ? `${value}px` : "off")),
-      check("grain", "film grain", "a little noise over the wallpaper."),
-      {
-        type: "buttons",
-        buttons: [
-          ...(via === "file"
-            ? []
-            : [
-                {
-                  label: "copy the wallpaper block",
-                  primary: state !== "set",
-                  onPress: () => {
-                    phoenix.ui.copy(wallpaperCss());
-                    phoenix.ui.toast("copied. paste it into Quick CSS in Settings > Sunbird > Themes");
-                  },
-                },
-              ]),
-          {
-            label: "open themes folder",
-            onPress: () => {
-              try {
-                phoenix.themes?.openThemesDir();
-              } catch (error) {
-                phoenix.ui.toast(`discord-rice: ${error}`);
-              }
-            },
-          },
-          { label: "check again", onPress: redraw },
-        ],
-      },
+      faint(`image: ${WALLPAPER_FILE} in Sunbird's themes folder. put any PNG or JPEG there under that name. ${about}`, 0, 10),
+      state === "set" || state === "file"
+        ? faint(note[state])
+        : { s: { type: "notice", title: "quick css", text: note[state] }, css: row => `${row} { margin-top: 10px; }` },
+      ...range("dim", "darken", "raise it if text gets hard to read.", DIM, value => `${Math.round(value * 100)}%`),
+      ...range("blur", "blur", "blurs the wallpaper, like a see-through terminal on hyprland or niri.", BLUR, value => (value ? `${value}px` : "off")),
+      ...check("grain", "film grain", "a little noise over the wallpaper."),
+      actions(buttons),
     ];
   }
 
   if (tab === "hide") {
     return [
       ...lead("[x] = hidden. changes show straight away."),
-      checks("channel header", [
-        ["hideInbox", "inbox button"],
-        ["hideBell", "notification bell"],
-        ["hideCalls", "call buttons in DMs"],
-      ]),
-      checks("chat bar", [
-        ["hideGift", "gift button"],
-        ["hideApps", "apps button"],
-        ["hideSticker", "sticker button"],
-      ]),
-      checks("lists", [
-        ["hideQuestBar", "quests"],
-        ["hideStore", "nitro, shop, quests tabs"],
-      ]),
-      checks("server list", [
-        ["hideAddServer", "add a server button"],
-        ["hideDiscover", "discover button"],
-      ]),
-      faint(
-        "the bell: right-click a channel for the same settings. call buttons: Sunbird hides voice and video together. " +
-          "quests: the card above your user panel. the tabs: the rows at the top of the DM list. " +
-          "add a server: the + under your servers; invite links still work.",
-      ),
+      heading("channel header"),
+      ...check("hideInbox", "inbox button"),
+      ...check("hideBell", "notification bell", "right-click a channel for the same settings."),
+      ...check("hideCalls", "call buttons in DMs", "Sunbird hides voice and video together."),
+      heading("chat bar"),
+      ...check("hideGift", "gift button"),
+      ...check("hideApps", "apps button", "the apps / activities launcher."),
+      ...check("hideSticker", "sticker button"),
+      heading("lists"),
+      ...check("hideQuestBar", "quests", "the card above your user panel."),
+      ...check("hideStore", "nitro, shop, quests tabs", "the rows at the top of the DM list."),
+      heading("server list"),
+      ...check("hideAddServer", "add a server button", "the + under your servers. invite links still work; untick to create a server."),
+      ...check("hideDiscover", "discover button", "the compass under your servers."),
     ];
   }
 
   if (tab === "servers") {
     return [
       ...lead("the server list on the left."),
-      check("plainFolders", "plain folders", "a closed folder shows a folder icon instead of a 2×2 grid."),
-      check("narrowServers", "narrow server list", "52px with smaller icons, as in the old rice. off is Discord's 72px."),
-      choice(
+      ...check("plainFolders", "plain folders", "a closed folder shows a folder icon instead of a 2×2 grid."),
+      ...check("narrowServers", "narrow server list", "52px with smaller icons, as in the old rice. off is Discord's 72px."),
+      ...choice(
         "homeIcon",
         "home logo",
         "your distro on the home button. discord brings back discord's own.",
         HOME_ICONS.map(name => [name, name === "popos" ? "pop!_os" : name]),
       ),
-      faint("not in Phoenix yet: hiding single servers, a look per folder, b/w icons. Sunbird's rules can't tell one server or folder from another."),
+      faint("not in Phoenix yet: hiding single servers, a look per folder, b/w icons. Sunbird's rules can't tell one server or folder from another.", 0, 16),
     ];
   }
 
   return [
-    { type: "code", text: aboutText(), monospace: true },
-    faint(rule("status")),
-    check(
+    ...lead("what's running, and a few tips."),
+    {
+      s: { type: "code", text: aboutText(), monospace: true },
+      css: (row, index) =>
+        `${row} { margin-top: 12px; }\n${bareCode(index, `color: ${T2};`)}`,
+    },
+    heading("status"),
+    ...check(
       "on",
       "theme",
       wallpaperState() === "file"
         ? "off brings back Discord's own look, without the wallpaper."
         : "off brings back Discord's own look. a wallpaper in Quick CSS stays behind it.",
     ),
-    faint(rule("tips")),
-    {
-      type: "text",
-      text:
-        "· drag Discord's window by its top edge, or by a grip: the look tab has the choice.\n" +
-        "· the wallpaper is a file in Sunbird's themes folder: the wallpaper tab opens it.\n" +
-        "· the tabs sit up here in the title bar: Sunbird draws a plugin's window as one column, so there is no list down the side.",
-    },
+    heading("tips"),
+    faint("· drag Discord's window by its top edge, or by a grip: the look tab has the choice."),
+    faint("· the wallpaper is a file in Sunbird's themes folder: the wallpaper tab opens it.", 0, 2),
     faint(
-      "not in Phoenix yet, because Sunbird has no way to do them: a look per folder, per-server hiding, " +
-        "glass menus, the solid bar on the selected channel, times in [brackets].",
+      "· not in Phoenix yet, because Sunbird has no way to do them: a look per folder, per-server hiding, glass menus, " +
+        "times in [brackets], a home logo that turns.",
+      0,
+      2,
     ),
   ];
 }
 
+/** Every row of the window, top to bottom. The first few and the last are placed around the others. */
+function rows() {
+  return [...(styled() ? bar() : []), tabs(), reset(), ...body(), status()];
+}
+
 /** @returns {Phoenix.PageSection[]} */
 function sections() {
-  return [...body(), ...foot()];
+  return rows().map(row => row.s);
 }
 
-/** @returns {Phoenix.PanelHeaderItem[]} */
-function header() {
-  return TABS.map((name, index) => ({
-    type: "button",
-    label: `${index + 1} ${name}`,
-    primary: name === tab,
-    onPress: () => {
-      tab = name;
-      resetArmed = false;
-      store.set("tab", name);
-      redraw();
-    },
-  }));
+/**
+ * What Sunbird draws around the rows. The laid-out window brings its own title bar, so Sunbird's is left
+ * empty and the rows are moved up over it; the window then drags from anywhere.
+ * @returns {Phoenix.FloatingPanelChrome & { title: string }}
+ */
+function chrome() {
+  return styled()
+    ? { title: "\u00a0", closable: false, minimizable: false, drag: "panel", width: WINDOW_WIDTH, maxHeight: "fit" }
+    : { title: `discord-rice\u00a0\u00a0~/.config/discord-rice/${tab}.conf`, closable: true, minimizable: false, drag: "header", width: 730, maxHeight: "fit" };
 }
 
-/** The title, as wide for every tab (no-break spaces after the short names), so the tabs stay put. */
-function title() {
-  return `discord-rice\u00a0\u00a0~/.config/discord-rice/${`${tab}.conf`.padEnd(14, "\u00a0")}`;
+/**
+ * The window's own layout, as theme rules for the window that is open: the body covers the whole window
+ * (Sunbird keeps 12px around it, and its own title row above), and the page starts under the title bar,
+ * right of the list of tabs.
+ */
+function windowCss() {
+  if (!panel || !styled()) return "";
+  const body = `#sunbird-panel-${panel.id}`;
+  return `
+@font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-Regular.ttf"); }
+@font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-SemiBold.ttf"); }
+${body} { width: ${WINDOW_WIDTH - 2}px; min-height: ${WINDOW_HEIGHT - 2}px; margin: -${SUNBIRD_HEAD}px -12px -12px -12px; padding: ${BAR + 14}px 22px ${STATUS + 22}px ${SIDE + 22}px; gap: 0; }
+${rows()
+  .map((row, index) => (row.css ? row.css(`${body} > div:nth-child(${index + 1})`, index) : ""))
+  .join("\n")}
+`;
 }
 
-function redraw() {
+/** Draws the window's rows again. */
+function updatePanel() {
   if (!panel) return;
-  panel.setHeader(header());
-  if (!panel.update({ title: title(), sections: sections() })) panel = null;
+  if (!panel.update({ ...chrome(), sections: sections() })) panel = null;
+}
+
+/** Draws the window again, rows and layout: the rules name rows by their place, so they follow every change. */
+function redraw() {
+  updatePanel();
+  if (!panel || via === "file") return;
+  try {
+    const themes = phoenix.themes;
+    if (themes && themes.supported()) themes.setCss((via === "own" ? lookCss() : "") + windowCss());
+  } catch (error) {
+    phoenix.log.warn(`discord-rice: ${error}`);
+  }
 }
 
 function openPanel() {
   if (panel) {
-    panel.close();
-    panel = null;
+    closePanel();
     return;
   }
   if (!TABS.includes(tab)) tab = "about";
@@ -879,22 +1351,23 @@ function openPanel() {
   const x = store.get("panelX");
   const y = store.get("panelY");
   panel = phoenix.ui.showFloatingPanel({
-    title: title(),
+    ...chrome(),
     sections: sections(),
-    header: header(),
-    width: 730,
-    maxHeight: "fit",
-    minimizable: false,
     x: typeof x === "number" ? x : undefined,
     y: typeof y === "number" ? y : undefined,
     onClose: () => {
       panel = null;
+      apply();
     },
     onMove: (left, top) => {
       store.set("panelX", left);
       store.set("panelY", top);
     },
   });
+  // the layout rules name the window by its number, which is known only now, and the look may change its
+  // route for an open window
+  apply();
+  updatePanel();
 }
 
 // ---------------------------------------------------------------------------------------------------

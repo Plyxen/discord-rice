@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter.
  * @author Plyxen
- * @version 0.5.0
+ * @version 0.7.0
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -11,7 +11,7 @@
  * @param dim number 0.5 0..1 Wallpaper dim
  * @param blur number 0 0..24 Wallpaper blur
  * @param grain switch on Film grain
- * @param dots color #8a8a8a Window dots
+ * @param dots color #808080 Window dots
  * @param bell select none|show Notification bell in the channel header
  * @param inbox select none|show Inbox button
  * @param gift select none|show Gift button in the chat bar
@@ -35,6 +35,8 @@
    - discord-rice-wallpaper.jpg, the wallpaper. Put any PNG or JPEG there under that name for another one.
      It is drawn by Sunbird's shader-background plugin; without it the surfaces are solid dark grey
    - fonts/Iosevka-Regular.ttf and fonts/Iosevka-SemiBold.ttf. Without them Discord keeps its own font
+   - fonts/discord-rice-icons.ttf (the home logo and the folder icon) and fonts/discord-rice-tiles.ttf (the
+     tiles behind them). Without them those buttons are empty
 
    The "@param" lines above are the options. Sunbird shows them in Settings > Sunbird > Themes, behind the
    cog on this theme. "none" hides a thing and "show" shows it.
@@ -54,7 +56,6 @@
 
     /* text: the old theme's --fg and --fg-dim */
     --text-normal: #d6d6d6;
-    --text-muted: #a3a3a3;
 
     /* lines and the accent: buttons, links, pings, focus rings */
     --ui-border-color: #ffffff1f;
@@ -62,9 +63,6 @@
 
     /* hover and selection. Sunbird derives these from the chat surface, which is see-through here, so
        they are set outright, as faint white */
-    --background-mod-subtle: #ffffff0f;
-    --background-mod-normal: #ffffff1a;
-    --background-mod-strong: #ffffff29;
     --background-modifier-hover: #ffffff0f;
     --background-modifier-active: #ffffff1a;
     --background-modifier-selected: #ffffff24;
@@ -75,12 +73,125 @@
 
     /* the theme's own: the thin lines between panes */
     --rice-line: #ffffff1f;
+
+    /* the old theme's colour table. Discord builds its look from named colours, and Sunbird hands a
+       "--name" it does not know as its own straight to Discord, so the table carries over name for name:
+       dimmer icons and channel names, lines at 8%, softened red / green / yellow for status and badges,
+       light buttons, faint fills under the mouse. What follows "Accent" (links, the filled buttons,
+       switches that are on) is left to Sunbird, which works it out from that option.
+       The selected channel is the old solid bar with dark words: --interactive-background-selected and
+       --interactive-text-active */
+    --content-inventory-overlay-text-secondary: #d6d6d6; --input-text-default: #d6d6d6;
+    --input-text-error-default: #d6d6d6; --reaction-text-default: #d6d6d6; --text-default: #d6d6d6;
+    --control-icon-only-icon-active: #d6d6d6; --control-icon-only-icon-hover: #d6d6d6; --icon-strong: #d6d6d6;
+    --interactive-icon-active: #d6d6d6; --interactive-icon-hover: #d6d6d6; --interactive-text-hover: #d6d6d6;
+    --app-message-embed-secondary-text: #ebebeb; --content-inventory-overlay-text-primary: #ebebeb;
+    --reaction-text-active: #ebebeb; --reaction-text-hover: #ebebeb; --text-strong: #ebebeb;
+    --channels-default: #a3a3a3; --text-subtle: #a3a3a3; --textbox-markdown-syntax: #a3a3a3; --channel-icon: #a3a3a3;
+    --control-icon-only-icon-default: #a3a3a3; --icon-default: #a3a3a3; --icon-link: #a3a3a3; --icon-subtle: #a3a3a3;
+    --interactive-icon-default: #a3a3a3; --interactive-text-default: #a3a3a3;
+    --channel-text-area-placeholder: #808080; --chat-text-muted: #808080; --input-placeholder-text-default: #808080;
+    --text-muted: #808080; --interactive-text-muted: #808080; --header-secondary: #a3a3a3; --gradient-progress-pill-background: #808080; --icon-muted: #808080;
+    --interactive-muted: #808080; --spine-default: #808080; --button-outline-primary-text: #fafafa;
+    --reaction-text-reacted-default: #fafafa; --interactive-background-selected: #a3a3a3;
+    --interactive-text-active: #141414; --message-background-hover: #ffffff08; --background-mod-muted: #ffffff0f;
+    --background-mod-subtle: #ffffff0f; --control-icon-only-background-hover: #ffffff0f;
+    --interactive-background-hover: #ffffff0f; --reaction-background-default: #ffffff0f;
+    --user-profile-background-hover: #ffffff0f; --user-profile-overlay-background-hover: #ffffff0f;
+    --background-accent: #ffffff14; --background-mod-normal: #ffffff14;
+    --control-critical-secondary-background-default: #ffffff14; --control-secondary-background-default: #ffffff14;
+    --checkbox-background-default: #ffffff14; --radio-background-default: #ffffff14;
+    --switch-background-default: #ffffff14; --switch-background-hover: #ffffff14;
+    --badge-secondary-background: #ffffff14; --progressbar-track-background: #ffffff14;
+    --slider-track-background: #ffffff14; --control-icon-only-background-active: #ffffff1a;
+    --interactive-background-active: #ffffff1a; --reaction-background-active: #ffffff1a;
+    --reaction-background-hover: #ffffff1a; --background-mod-strong: #ffffff24;
+    --content-inventory-media-seekbar-container: #ffffff24; --scrollbar-auto-thumb: #ffffff24;
+    --scrollbar-thin-thumb: #ffffff24; --control-critical-secondary-background-hover: #ffffff24;
+    --control-secondary-background-hover: #ffffff24; --checkbox-background-hover: #ffffff24;
+    --radio-background-active: #ffffff24; --radio-background-hover: #ffffff24;
+    --control-critical-secondary-background-active: #ffffff33; --control-secondary-background-active: #ffffff33;
+    --scrollbar-auto-track: #00000000; --scrollbar-thin-track: #00000000;
+    --control-critical-primary-icon-default: #141414; --control-critical-primary-icon-hover: #141414;
+    --control-critical-primary-icon-active: #141414; --control-critical-primary-text-default: #141414;
+    --control-critical-primary-text-hover: #141414; --control-critical-primary-text-active: #141414;
+    --control-expressive-icon-default: #141414; --control-expressive-icon-hover: #141414;
+    --control-expressive-icon-active: #141414; --control-expressive-text-default: #141414;
+    --control-expressive-text-hover: #141414; --control-expressive-text-active: #141414;
+    --control-overlay-primary-icon-default: #141414; --control-overlay-primary-icon-hover: #141414;
+    --control-overlay-primary-icon-active: #141414; --control-overlay-primary-text-default: #141414;
+    --control-overlay-primary-text-hover: #141414; --control-overlay-primary-text-active: #141414;
+    --notice-text-critical: #141414; --notice-text-info: #141414; --notice-text-positive: #141414;
+    --notice-text-warning: #141414; --text-overlay-light: #141414;
+    --switch-thumb-background-selected-default: #141414; --switch-thumb-icon-default: #141414;
+    --checkbox-icon-active: #141414; --radio-thumb-background-active: #141414; --badge-critical-text: #141414;
+    --badge-expressive-text: #141414; --badge-notification-text: #141414; --badge-success-text: #141414;
+    --badge-warning-text: #141414; --control-secondary-icon-default: #d6d6d6; --control-secondary-icon-hover: #d6d6d6;
+    --control-secondary-icon-active: #d6d6d6; --control-secondary-text-default: #d6d6d6;
+    --control-secondary-text-hover: #d6d6d6; --control-secondary-text-active: #d6d6d6;
+    --control-overlay-secondary-icon-default: #d6d6d6; --control-overlay-secondary-icon-hover: #d6d6d6;
+    --control-overlay-secondary-icon-active: #d6d6d6; --control-overlay-secondary-text-default: #d6d6d6;
+    --control-overlay-secondary-text-hover: #d6d6d6; --control-overlay-secondary-text-active: #d6d6d6;
+    --control-expressive-background-active: #d6d6d6; --control-overlay-primary-background-active: #d6d6d6;
+    --input-border-active: #d6d6d6; --badge-secondary-text: #d6d6d6; --reaction-border-reacted-default: #d6d6d6;
+    --control-expressive-background-default: #fafafa; --control-overlay-primary-background-default: #fafafa;
+    --badge-expressive-background: #fafafa; --control-expressive-background-hover: #ebebeb;
+    --control-overlay-primary-background-hover: #ebebeb; --switch-thumb-background-default: #a3a3a3;
+    --control-overlay-secondary-background-default: #00000080;
+    --control-overlay-secondary-background-hover: #00000099; --control-overlay-secondary-background-active: #00000066;
+    --app-frame-border: #ffffff14; --border-feedback-critical: #ffffff14; --border-focus: #ffffff14;
+    --border-normal: #ffffff14; --border-strong: #ffffff14; --border-subtle: #ffffff14;
+    --user-profile-border: #ffffff14; --user-profile-toolbar-border: #ffffff14; --input-border-hover: #ffffff14;
+    --checkbox-border-active: #ffffff14; --checkbox-border-default: #ffffff14; --checkbox-border-hover: #ffffff14;
+    --radio-border-active: #ffffff14; --radio-border-default: #ffffff14; --radio-border-hover: #ffffff14;
+    --switch-border-default: #ffffff14; --reaction-border-active: #ffffff14; --border-muted: #ffffff0d;
+    --control-critical-secondary-border-default: #ffffff0d; --control-critical-secondary-border-hover: #ffffff0d;
+    --control-critical-secondary-border-active: #ffffff0d; --control-icon-only-border-active: #ffffff0d;
+    --control-icon-only-border-hover: #ffffff0d; --control-overlay-secondary-border-default: #ffffff0d;
+    --control-overlay-secondary-border-hover: #ffffff0d; --control-overlay-secondary-border-active: #ffffff0d;
+    --control-secondary-border-default: #ffffff0d; --control-secondary-border-hover: #ffffff0d;
+    --control-secondary-border-active: #ffffff0d; --input-border-default: #ffffff0d;
+    --switch-border-selected-default: #ffffff0d; --reaction-border-default: #ffffff0d;
+    --reaction-border-hover: #ffffff0d; --switch-border-hover: #ffffff24; --switch-border-selected-hover: #ffffff24;
+    --control-critical-primary-border-default: #ffffff1f; --control-critical-primary-border-hover: #ffffff1f;
+    --control-critical-primary-border-active: #ffffff1f; --control-expressive-border-default: #ffffff1f;
+    --control-expressive-border-hover: #ffffff1f; --control-expressive-border-active: #ffffff1f;
+    --control-overlay-primary-border-default: #ffffff1f; --control-overlay-primary-border-hover: #ffffff1f;
+    --control-overlay-primary-border-active: #ffffff1f; --control-primary-border-default: #ffffff1f;
+    --control-primary-border-hover: #ffffff1f; --control-primary-border-active: #ffffff1f;
+    --checkbox-border-selected-default: #ffffff1f; --checkbox-border-selected-hover: #ffffff1f;
+    --radio-border-selected-default: #ffffff1f; --radio-border-selected-hover: #ffffff1f; --icon-status-dnd: #df7e86;
+    --icon-voice-muted: #df7e86; --status-danger: #df7e86; --text-status-dnd: #df7e86;
+    --input-border-error-default: #df7e86; --background-feedback-notification: #df7e86;
+    --badge-critical-background: #df7e86; --badge-notification-background: #df7e86;
+    --control-critical-secondary-icon-default: #df7e86; --control-critical-secondary-icon-hover: #df7e86;
+    --control-critical-secondary-icon-active: #df7e86; --control-critical-secondary-text-default: #df7e86;
+    --control-critical-secondary-text-hover: #df7e86; --control-critical-secondary-text-active: #df7e86;
+    --icon-status-online: #6bbc89; --status-online: #6bbc89; --status-positive: #6bbc89;
+    --status-positive-background: #6bbc89; --text-status-online: #6bbc89; --badge-success-background: #6bbc89;
+    --icon-status-idle: #d2af67; --status-warning: #d2af67; --text-status-idle: #d2af67;
+    --badge-warning-background: #d2af67; --icon-status-offline: #808080; --text-status-offline: #808080;
+    --status-speaking: #5be479; --control-critical-primary-background-default: #ce6e77;
+    --control-critical-primary-background-hover: #bd5f69; --control-critical-primary-background-active: #ac505b;
+    --icon-feedback-critical: #f08d95; --text-feedback-critical: #f08d95; --icon-feedback-positive: #7bcc98;
+    --text-feedback-positive: #7bcc98; --icon-feedback-warning: #e2bf76; --text-feedback-warning: #e2bf76;
+    --icon-feedback-info: #8fbee0; --notice-background-critical: #ce6e77; --notice-background-positive: #5bac7a;
+    --notice-background-warning: #c1a057; --notice-background-info: #709fbf; --background-code-deletion: #df7e8633;
+    --background-feedback-critical: #df7e8633; --background-code-addition: #6bbc8933;
+    --background-feedback-positive: #6bbc8933; --background-feedback-warning: #d2af6733;
+    --background-feedback-info: #7faed033; --input-background-error-default: #df7e861a;
+    --polls-victor-fill: #6bbc891a; --mention-background: #d6d6d61a; --polls-voted-fill: #d6d6d61a;
+    --message-mentioned-background-default: #fafafa0d; --message-mentioned-background-hover: #fafafa0a;
+    --message-highlight-background-default: #d6d6d612; --message-highlight-background-hover: #d6d6d60d;
+    --reaction-background-reacted-default: #d6d6d633; --reaction-background-reacted-hover: #d6d6d64d;
+    --background-scrim: #000000b3; --background-scrim-lightbox: #000000e6;
 }
 
 /* ---- font: Iosevka everywhere. The two files sit in the fonts folder next to this file ---- */
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-Regular.ttf"); }
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-SemiBold.ttf"); }
 @font-face { font-family: "discord-rice icons"; src: url("fonts/discord-rice-icons.ttf"); }
+@font-face { font-family: "discord-rice tiles"; src: url("fonts/discord-rice-tiles.ttf"); }
 @font-face { font-family: "gg sans"; src: local("Iosevka"); }
 @font-face { font-family: "gg sans mono"; src: local("Iosevka"); }
 
@@ -104,13 +215,15 @@ BalanceWidgetPill > div { margin-right: 180px; } /* the Quests page's header */
      #frame-drag { top: 0; left: auto; right: 170px; width: 100px; height: 48px; min-height: 48px; } */
 #frame-drag { top: 0; left: 0; right: 0; height: 16px; min-height: 16px; }
 
-/* window buttons: three dots */
+/* window buttons: three dots, grey until the mouse is on one. Then minimise is yellow, maximise green and
+   close red, the old theme's softened ones. A dot takes its button's colour, so the hover reaches it */
 #window-controls { top: 8px; right: 8px; gap: 2px; }
 #window-controls svg { display: none; }
-#win-minimize, #win-maximize, #win-close { width: 26px; height: 32px; background: #00000000; }
-#win-minimize::before, #win-maximize::before, #win-close::before { content: "●"; font-family: "Iosevka"; font-size: 22px; line-height: 22px; color: var(--param-dots); }
-#win-minimize:hover, #win-maximize:hover { background: #ffffff1a; }
-#win-close:hover { background: #d0403c; }
+#win-minimize, #win-maximize, #win-close { width: 26px; height: 32px; background: #00000000; color: var(--param-dots); }
+#win-minimize::before, #win-maximize::before, #win-close::before { content: "●"; font-family: "Iosevka"; font-size: 22px; line-height: 22px; }
+#win-minimize:hover { background: #00000000; color: #d2af67; }
+#win-maximize:hover { background: #00000000; color: #6bbc89; }
+#win-close:hover { background: #00000000; color: #df7e86; }
 
 /* the wallpaper's dim: black over the picture and under everything else, as see-through as "Wallpaper dim"
    says. It is drawn here and not by the shader at the end, so it also holds when the wallpaper comes from
@@ -119,31 +232,49 @@ BalanceWidgetPill > div { margin-right: 180px; } /* the Quests page's header */
 
 /* ---- tiled: thin lines between the columns, nothing floating ---- */
 /* the server list is 52px wide, not 72: Discord keeps 72px for it whatever its own width, so the whole
-   body moves 20px to the left and the list 20px back to the right. Its icons shrink from 48px to 40px, and
-   the 20px of padding puts them in the middle of what is left. #udm is a person with unread messages */
+   body moves 20px to the left and the list 20px back to the right. Discord lays every button out for the
+   72px, so everything in the list moves 10px left as one, which puts it in the middle of the 52px. Server
+   pictures shrink from 48px to 40px; folders keep 48px, as in the old theme */
 #app-body { margin-left: -20px; }
 #rail-nav { left: 20px; width: 52px; min-width: 52px; max-width: 52px; border-color: var(--rice-line); border-width: 0 1px 0 0; }
 #rail, #rail-list { width: 52px; min-width: 52px; max-width: 52px; }
-#rail-list #mana-tooltip-hover { left: 6px; width: 40px; height: 40px; }
-#home, #udm, #guild, #folder, #rail-add, #rail-discover { padding-left: 0; padding-right: 20px; }
-#home { top: 4px; }
+#rail-list > div:not([id]) { margin-left: -10px; margin-top: 4px; }
+#rail-list #mana-tooltip-hover { width: 40px; height: 40px; }
+#folder #mana-tooltip-hover { width: 48px; height: 48px; }
+#home { top: 2px; }
 
-/* the home button: a distro logo in place of Discord's. "node" is every box inside that is not a container,
-   here Discord's own icon. The logos are characters of fonts/discord-rice-icons.ttf: \e001 arch, \e002 alpine,
-   \e003 artix, \e004 cachyos, \e005 debian, \e006 endeavouros, \e007 fedora, \e008 garuda, \e009 gentoo,
-   \e00a kali, \e00b manjaro, \e00c mint, \e00d nixos, \e00e nobara, \e00f opensuse, \e010 popos, \e011 tux,
-   \e012 ubuntu, \e013 void, \e014 zorin. The rule below holds arch's character itself; for
-   another logo the plugin has a list. Delete the two rules for Discord's own logo */
+/* the tiles behind the home logo and the folder icon. Sunbird multiplies every corner a rule gives by
+   "Corner size", so a tile with the old theme's own corners (12px on the 40px home button, 16px on a 48px
+   folder) cannot be a box with a border-radius. Each is one character of fonts/discord-rice-tiles.ttf,
+   \e001 and \e000, drawn at the tile's size: a character keeps its shape */
+#home #mana-tooltip-hover::before { content: ""; position: absolute; left: 0; top: 3.33px; color: #ffffff0f; font-family: "discord-rice tiles"; font-size: 40px; line-height: 40px; }
+#home #mana-tooltip-hover:hover { background: #00000000; }
+
+/* the home button: a distro logo in place of Discord's, brighter while the mouse is on it. (The old theme
+   also turns it once; Sunbird's rules cannot turn anything.) "node" is every box inside that is not a
+   container, here Discord's own icon. The logos are characters of fonts/discord-rice-icons.ttf: \e001 arch,
+   \e002 alpine, \e003 artix, \e004 cachyos, \e005 debian, \e006 endeavouros, \e007 fedora, \e008 garuda,
+   \e009 gentoo, \e00a kali, \e00b manjaro, \e00c mint, \e00d nixos, \e00e nobara, \e00f opensuse,
+   \e010 popos, \e011 tux, \e012 ubuntu, \e013 void, \e014 zorin. The rule below holds arch's; for another
+   logo the plugin has a list. Delete these rules and the two above for Discord's own logo */
 #home #home-face node { display: none; }
-#home #mana-tooltip-hover::before { content: ""; position: absolute; left: 8px; top: 11px; color: #d6d6d6; font-family: "discord-rice icons"; font-size: 24px; line-height: 24px; }
+#home #mana-tooltip-hover::after { content: ""; position: absolute; left: 8px; top: 10px; font-family: "discord-rice icons"; font-size: 24px; line-height: 24px; }
+#home #mana-tooltip-hover { color: #d6d6d6; }
+#home #mana-tooltip-hover:hover { color: #fafafa; }
 
 /* plain folders: one folder icon on a tile in place of the four small server pictures. Delete the three
    rules for Discord's own folders */
 #folder node { display: none; }
-#folder #mana-tooltip-hover { background: #ffffff0f; border-radius: 8px; }
-#folder #mana-tooltip-hover::before { content: ""; position: absolute; left: 10px; top: 10px; color: #a3a3a3; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }
+#folder #mana-tooltip-hover::before { content: ""; position: absolute; left: 0; top: 4px; color: #ffffff0f; font-family: "discord-rice tiles"; font-size: 48px; line-height: 48px; }
+#folder #mana-tooltip-hover::after { content: ""; position: absolute; left: 15.5px; top: 15px; color: #bfbfbf; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }
 #sidebar-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; border-radius: 0; }
 #guild-header-row { border-color: var(--rice-line); border-width: 0 0 1px 0; }
+/* category names a step brighter than the channels under them */
+#mh.kchannel-list.*kcat-* { color: #ebebeb; }
+/* Discord paints every selected row with the same colour, and only a channel's name can be made dark. So
+   the rows of the DM list get their bar repainted faint ("::box" is what a part paints), and their words
+   stay light, as a selected DM is in the old theme */
+#dm-item #el::box, #dm-friends-row::box { background: #ffffff1f; }
 #member-list-aside { background: #00000000; border-color: var(--rice-line); border-width: 0 0 0 1px; }
 
 /* the user panel: flat, under the channel list only, with a line above it. 72px is the server list's
