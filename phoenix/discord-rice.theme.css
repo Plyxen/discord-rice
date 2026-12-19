@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description The discord-rice look on Discord Phoenix, through Sunbird: greyscale, small corners and a dimmed wallpaper. Colours, corners and wallpaper only: a Phoenix theme cannot move or hide anything.
  * @author Plyxen
- * @version 0.1.0
+ * @version 0.1.1
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -61,6 +61,15 @@
        raise "Corner size" in the Themes tab: 1 is Discord's own */
     --radius-scale: var(--param-corners);
 }
+
+/* the settings window. Its panes use the chat's see-through surfaces, so without these rules the chat
+   shows through its text. Rules for parts of the window need a recent Sunbird; an older one skips them.
+   The names are Discord's own and can change with an update */
+#user-settings-* { background: #181818; } /* the list on the left, with its header */
+#user-settings-content-anchor,
+#user-settings-content { background: #141414; } /* the page on the right */
+#user-settings-search { background: #ffffff0a; }
+#user-settings-close { background: #14141400; }
 
 /* the wallpaper, as the old theme draws it: the picture covering the window, shaded where the misty sky
    is brightest, dimmed, with a little film grain. No quotes or apostrophes inside this block: Sunbird's

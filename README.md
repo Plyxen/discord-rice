@@ -307,11 +307,11 @@ The presets come in pairs, the same name as ASCII and as an icon:
 
 Phoenix is Discord's rebuilt app, in early access for Nitro members since December 2026. It is a native program, not a web page, so the theme, Vencord, BetterDiscord and the plugins above **do not load in it**. To keep the rice, switch back to the old app in Phoenix's settings (it is per device, and you can switch again later).
 
-The [`phoenix`](phoenix) folder holds a first, **untested** version of the look for Phoenix. It needs [Sunbird](https://github.com/sunbird-tools/sunbird), a third-party mod for Phoenix, and it is much less than the rice: a Phoenix theme can set colours, corners and a background, and cannot move or hide anything.
+The [`phoenix`](phoenix) folder holds a first version of the look for Phoenix. It needs [Sunbird](https://github.com/sunbird-tools/sunbird), a third-party mod for Phoenix, and it is much less than the rice: a Phoenix theme can set colours, corners and a background, and cannot move or hide anything.
 
 | File | What it does |
 | --- | --- |
-| `discord-rice.theme.css` | The greyscale colours, small corners, and the dimmed wallpaper with grain. Accent, corner size, dim, blur and grain are settings in Sunbird's Themes tab. |
+| `discord-rice.theme.css` | The greyscale colours, small corners, and the dimmed wallpaper with grain. It also keeps the settings window solid. Accent, corner size, dim, blur and grain are settings in Sunbird's Themes tab. |
 | `discord-rice-wallpaper.jpg` | The wallpaper. Replace it with any PNG or JPEG of the same name. |
 | `discord-rice.js` | A Sunbird plugin: the font, and Nitro, Shop, Quests and the gift button hidden. It asks for no permissions. |
 
@@ -319,7 +319,7 @@ Put the first two in Sunbird's themes folder (**open themes folder** in its Them
 
 What is not there: no title bar or window dots, the home logos, glass menus, folder looks, the settings window, the ASCII wallpaper, colours from a wallpaper tool, and most of the hide options.
 
-Before you install Sunbird, know what it is: its launcher loads code into Discord and downloads the newest version of that code on every start, without a signature check, and like any client mod it is against Discord's terms. These files were written from Sunbird's source as it was on 12 December 2026 and have never been run in Phoenix, so expect things to be off. Reports are welcome.
+Before you install Sunbird, know what it is: its launcher loads code into Discord and downloads the newest version of that code on every start, without a signature check, and like any client mod it is against Discord's terms. The theme has run on one PC (Windows, Discord 2.0.101652, Sunbird's prerelease build of 18 December 2026); the plugin file was written from Sunbird's source and has not been run yet. Expect things to be off. Reports are welcome.
 
 ## Known limits
 
