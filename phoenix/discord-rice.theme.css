@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter.
  * @author Plyxen
- * @version 0.2.0
+ * @version 0.3.0
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -13,7 +13,7 @@
  * @param grain switch on Film grain
  * @param dots color #8a8a8a Window dots
  * @param bell select none|show Notification bell in the channel header
- * @param inbox select show|none Inbox button
+ * @param inbox select none|show Inbox button
  * @param gift select none|show Gift button in the chat bar
  * @param apps select none|show Apps button in the chat bar
  * @param sticker select show|none Sticker button in the chat bar
@@ -104,7 +104,14 @@ BalanceWidgetPill > div { margin-right: 336px; } /* the Quests page's header */
 #win-close:hover { background: #d0403c; }
 
 /* ---- tiled: thin lines between the columns, nothing floating ---- */
-#rail-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; }
+/* the server list is 52px wide, not 72: Discord keeps 72px for it whatever its own width, so the whole
+   body moves 20px to the left and the list 20px back to the right. Its icons shrink from 48px to 40px, and
+   the 20px of padding puts them in the middle of what is left */
+#app-body { margin-left: -20px; }
+#rail-nav { left: 20px; width: 52px; min-width: 52px; max-width: 52px; border-color: var(--rice-line); border-width: 0 1px 0 0; }
+#rail, #rail-list { width: 52px; min-width: 52px; max-width: 52px; }
+#rail-list #mana-tooltip-hover { width: 40px; height: 40px; }
+#home, #guild, #folder, #rail-add, #rail-discover { padding-left: 0; padding-right: 20px; }
 #sidebar-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; border-radius: 0; }
 #guild-header-row { border-color: var(--rice-line); border-width: 0 0 1px 0; }
 #member-list-aside { background: #00000000; border-color: var(--rice-line); border-width: 0 0 0 1px; }
@@ -113,6 +120,9 @@ BalanceWidgetPill > div { margin-right: 336px; } /* the Quests page's header */
    width; the 56px gives back what the panel loses by starting there */
 #user-panels-host { left: 72px; bottom: 0; padding-right: 56px; }
 #user-panels { background: #00000000; border-radius: 0; border-color: var(--rice-line); border-width: 1px 1px 0 0; }
+/* room for the name: narrower arrows next to the mute and deafen buttons */
+#mute-chevron, #deafen-chevron { width: 16px; }
+#account-row { gap: 2px; }
 
 /* the chat bar: a prompt on the wallpaper, with a line above it */
 #composer-area { padding: 0; margin: 0; }

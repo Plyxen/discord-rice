@@ -311,7 +311,7 @@ The [`phoenix`](phoenix) folder holds the rice for Phoenix. It needs [Sunbird](h
 
 | File | What it does |
 | --- | --- |
-| `discord-rice.theme.css` | The look: greyscale on the dimmed wallpaper, Iosevka, no top bar (its buttons sit at the right end of the channel header, next to three dots for the window), thin lines between the panes, a flat user panel under the channel list, the `❯` prompt, and the bell, gift and apps buttons and the Nitro, Shop and Quests rows hidden. |
+| `discord-rice.theme.css` | The look: greyscale on the dimmed wallpaper, Iosevka, no top bar (its buttons sit at the right end of the channel header, next to three dots for the window), the narrow server list, thin lines between the panes, a flat user panel under the channel list, the `❯` prompt, and the bell, inbox, gift and apps buttons and the Nitro, Shop and Quests rows hidden. |
 | `discord-rice-wallpaper.jpg` | The wallpaper. Replace it with any PNG or JPEG of the same name. |
 | `fonts` | Iosevka in two weights, which the theme loads. |
 | `discord-rice.js` | A Sunbird plugin: the discord-rice button in the channel header and its panel (about, the theme's on/off switch, a font of your own). It asks for no permissions. |
@@ -322,7 +322,7 @@ The options are the theme's own settings: **Settings → Sunbird → Themes**, t
 
 With the top bar gone, the window is dragged by the small grip between the search box and the inbox button.
 
-What Sunbird's themes cannot do yet, so it is not there: the narrow server list and the home logos, the solid bar on the selected channel, times in `[brackets]`, bold categories, glass menus (they are solid), the ASCII wallpaper, colours from a wallpaper tool, per-server and per-folder looks, and the rice bowl icon (the button uses Discord's own food icon). For plain folder icons, Sunbird's catalog has a `plain-folder-icons` plugin.
+What Sunbird's themes cannot do yet, so it is not there: the home logos, the solid bar on the selected channel, times in `[brackets]`, bold categories, glass menus (they are solid), the ASCII wallpaper, colours from a wallpaper tool, per-server and per-folder looks, and the rice bowl icon (the button uses Discord's own food icon). For plain folder icons, Sunbird's catalog has a `plain-folder-icons` plugin.
 
 Before you install Sunbird, know what it is: its launcher loads code into Discord and downloads the newest version of that code on every start, without a signature check, and like any client mod it is against Discord's terms. The theme and the plugin have run on one PC (Windows, Discord 2.0.101652, Sunbird's prerelease build of 18 December 2026). The names the layout rules use are Discord's own and change with its updates; a rule whose name is gone does nothing until this repo catches up. Reports are welcome.
 
