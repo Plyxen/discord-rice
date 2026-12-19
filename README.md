@@ -307,19 +307,24 @@ The presets come in pairs, the same name as ASCII and as an icon:
 
 Phoenix is Discord's rebuilt app, in early access for Nitro members since December 2026. It is a native program, not a web page, so the theme, Vencord, BetterDiscord and the plugins above **do not load in it**. To keep the rice, switch back to the old app in Phoenix's settings (it is per device, and you can switch again later).
 
-The [`phoenix`](phoenix) folder holds a first version of the look for Phoenix. It needs [Sunbird](https://github.com/sunbird-tools/sunbird), a third-party mod for Phoenix, and it is much less than the rice: a Phoenix theme can set colours, corners and a background, and cannot move or hide anything.
+The [`phoenix`](phoenix) folder holds the rice for Phoenix. It needs [Sunbird](https://github.com/sunbird-tools/sunbird), a third-party mod for Phoenix, in a build from 18 December 2026 or newer (its prerelease channel at the time of writing): older ones read the colours and skip the layout.
 
 | File | What it does |
 | --- | --- |
-| `discord-rice.theme.css` | The greyscale colours, small corners, and the dimmed wallpaper with grain. It also keeps the settings window solid. Accent, corner size, dim, blur and grain are settings in Sunbird's Themes tab. |
+| `discord-rice.theme.css` | The look: greyscale on the dimmed wallpaper, Iosevka, no top bar (its buttons sit at the right end of the channel header, next to three dots for the window), thin lines between the panes, a flat user panel under the channel list, the `❯` prompt, and the bell, gift and apps buttons and the Nitro, Shop and Quests rows hidden. |
 | `discord-rice-wallpaper.jpg` | The wallpaper. Replace it with any PNG or JPEG of the same name. |
-| `discord-rice.js` | A Sunbird plugin: the font, and Nitro, Shop, Quests and the gift button hidden. It asks for no permissions. |
+| `fonts` | Iosevka in two weights, which the theme loads. |
+| `discord-rice.js` | A Sunbird plugin: the discord-rice button in the channel header and its panel (about, the theme's on/off switch, a font of your own). It asks for no permissions. |
 
-Put the first two in Sunbird's themes folder (**open themes folder** in its Themes tab) and pick the theme there. The wallpaper also needs Sunbird's `shader-background` plugin; without it the theme is plain dark grey. Install the plugin with **install a plugin from a file** in Sunbird's settings.
+Put the theme, the wallpaper and the `fonts` folder in Sunbird's themes folder (**open themes folder** in its Themes tab) and pick the theme there. The wallpaper also needs Sunbird's `shader-background` plugin; without it the theme is plain dark grey. Install `discord-rice.js` with **Install from File** in Sunbird's Plugins tab.
 
-What is not there: no title bar or window dots, the home logos, glass menus, folder looks, the settings window, the ASCII wallpaper, colours from a wallpaper tool, and most of the hide options.
+The options are the theme's own settings: **Settings → Sunbird → Themes**, the cog on discord-rice. There you set the accent, corner size, wallpaper dim, blur and grain, the colour of the window dots, and what is shown: the bell, inbox, gift, apps and sticker buttons, the Nitro, Shop and Quests rows, and the add-a-server and discover buttons. Sunbird gives a plugin no way to change a theme's settings, so the panel only points there.
 
-Before you install Sunbird, know what it is: its launcher loads code into Discord and downloads the newest version of that code on every start, without a signature check, and like any client mod it is against Discord's terms. The theme has run on one PC (Windows, Discord 2.0.101652, Sunbird's prerelease build of 18 December 2026); the plugin file was written from Sunbird's source and has not been run yet. Expect things to be off. Reports are welcome.
+With the top bar gone, the window is dragged by the small grip between the search box and the inbox button.
+
+What Sunbird's themes cannot do yet, so it is not there: the narrow server list and the home logos, the solid bar on the selected channel, times in `[brackets]`, bold categories, glass menus (they are solid), the ASCII wallpaper, colours from a wallpaper tool, per-server and per-folder looks, and the rice bowl icon (the button uses Discord's own food icon). For plain folder icons, Sunbird's catalog has a `plain-folder-icons` plugin.
+
+Before you install Sunbird, know what it is: its launcher loads code into Discord and downloads the newest version of that code on every start, without a signature check, and like any client mod it is against Discord's terms. The theme and the plugin have run on one PC (Windows, Discord 2.0.101652, Sunbird's prerelease build of 18 December 2026). The names the layout rules use are Discord's own and change with its updates; a rule whose name is gone does nothing until this repo catches up. Reports are welcome.
 
 ## Known limits
 

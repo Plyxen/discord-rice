@@ -50,7 +50,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Iosevka (the font files in `phoenix/fonts`)
+
+`Iosevka-Regular.ttf` and `Iosevka-SemiBold.ttf` are Iosevka 22.1.2, Copyright 2015-2023, Renzhi Li (aka. Belleve Invis, belleve@typeof.net), under the SIL Open Font License, Version 1.1. The licence text is at https://scripts.sil.org/OFL, and each file carries its copyright and licence lines inside it. The files are the Latin subset that the `@fontsource/iosevka` package (5.3.0) publishes as WOFF, unpacked to TTF with no other change, because Sunbird reads TTF.
+
 ## Not shipped, only credited
 
-- **Iosevka** by Belleve Invis (SIL Open Font License 1.1) is loaded from jsDelivr, not included here.
+- **Iosevka** by Belleve Invis (SIL Open Font License 1.1) is loaded from jsDelivr by the theme for the old Discord, not included in it. The Phoenix theme does ship it: see below.
 - The **Arch Linux logo** comes from Simple Icons (CC0). The logo is a trademark of Arch Linux.
