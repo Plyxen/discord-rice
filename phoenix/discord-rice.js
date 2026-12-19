@@ -1,5 +1,5 @@
-// @description discord-rice on Phoenix: the rice button in the channel header, and its panel
-// @version 0.2.0
+// @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
+// @version 0.3.0
 // @author Plyxen
 // @platform desktop
 
@@ -7,138 +7,342 @@
 // nothing in the old Discord: Vencord and BetterDiscord use the plugins in vencord-plugins and
 // betterdiscord.
 //
-// The look itself is discord-rice.theme.css, the theme file next to this one. This plugin adds what a theme
-// file cannot: a button in the channel header that opens the discord-rice panel, with the theme's on/off
-// switch, a font of your own, and where every other option is. It asks for no permissions, so it cannot
-// read messages, use your account or reach the web.
+// What it does: it applies the discord-rice look itself, and puts a button in the channel header that opens
+// the discord-rice window, where every switch acts at once (about, look, wallpaper, hide). It asks for no
+// permissions, so it cannot read messages, use your account or reach the web.
 //
-// Sunbird gives a plugin no way to change a theme's settings, so the theme's options (colours, corners,
-// wallpaper, what is hidden) stay where Sunbird puts them: Settings > Sunbird > Themes > the cog on
-// discord-rice.
+// Why the plugin applies the look and not a theme file: Sunbird gives a plugin no way to change a theme
+// file's settings, so a window with working switches has to hand Sunbird the finished look. The price is the
+// wallpaper. Sunbird's shader-background plugin draws it, and that plugin does not see a look a plugin
+// applied; it does see Sunbird's Quick CSS. So the wallpaper is a block of Quick CSS, which the wallpaper tab
+// writes for you to paste once (Settings > Sunbird > Themes > Quick CSS). Its dim is drawn by this plugin, so
+// that slider needs no new block.
+//
+// Next to this plugin, in Sunbird's themes folder: discord-rice-wallpaper.jpg and the fonts folder.
+// discord-rice.theme.css, the theme file in this folder, is the same look without this plugin and with its
+// options in Sunbird's Themes tab. Use one or the other: applying a theme file there replaces what this
+// plugin applied, until you turn "theme" off and on again in the about tab.
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const THEME_FILE = "discord-rice.theme.css";
-const PLUGIN_VERSION = "0.2.0";
-const TABS = ["about", "theme", "font"];
+const PLUGIN_VERSION = "0.3.0";
+const TABS = ["about", "look", "wallpaper", "hide"];
+const WALLPAPER_FILE = "discord-rice-wallpaper.jpg";
 
 const store = phoenix.storage;
 
+/** Every option, with what the old rice starts from. */
+const DEFAULTS = {
+  on: true,
+  // look
+  font: "iosevka", // iosevka | discord
+  corners: 3, // px, of Discord's 8
+  colours: "grey", // grey | custom
+  colour: "", // #rrggbb, for colours: custom
+  greyDots: true,
+  narrowServers: true,
+  // wallpaper: the dim is a black layer this plugin draws over the picture; blur and grain go into the
+  // Quick CSS block
+  dim: 0.5,
+  blur: 0,
+  grain: true,
+  // hide
+  hideStore: true,
+  hideGift: true,
+  hideApps: true,
+  hideSticker: false,
+  hideBell: true,
+  hideInbox: true,
+  hideCalls: false,
+  hideAddServer: false,
+  hideDiscover: false,
+};
+
+/** @type {typeof DEFAULTS} */
+const options = { ...DEFAULTS };
+for (const key of Object.keys(DEFAULTS)) {
+  const value = store.get("option." + key);
+  if (value !== undefined && value !== null && typeof value === typeof DEFAULTS[key]) options[key] = value;
+}
+
 /**
- * @template T
- * @param {string} key
- * @param {T} fallback
- * @returns {T}
+ * @template {keyof typeof DEFAULTS} K
+ * @param {K} key
+ * @param {(typeof DEFAULTS)[K]} value
  */
-function saved(key, fallback) {
-  const value = store.get(key);
-  return value === undefined || value === null ? fallback : /** @type {T} */ (value);
+function setOption(key, value) {
+  options[key] = value;
+  store.set("option." + key, value);
+}
+
+/** The accent: the grey of the old rice, or a colour of your own when it is a full #rrggbb. */
+function accent() {
+  const own = options.colour.trim().toLowerCase();
+  return options.colours === "custom" && /^#[0-9a-f]{6}$/.test(own) ? own : "#d6d6d6";
 }
 
 // ---------------------------------------------------------------------------------------------------
-// the theme
+// the look, as Sunbird's theme rules. The names after # are Discord's own and can change with an update:
+// a rule whose name is gone does nothing, and the rest keeps working.
 
-/** The theme file as Sunbird lists it, or null when it is not in the themes folder. */
-function themeEntry() {
-  try {
-    const themes = phoenix.themes;
-    if (!themes || !themes.supported()) return null;
-    return themes.list().find(theme => theme.id === THEME_FILE || theme.id.endsWith("/" + THEME_FILE)) ?? null;
-  } catch (error) {
-    phoenix.log.warn(`discord-rice: could not list the themes: ${error}`);
-    return null;
-  }
+function lookCss() {
+  const hide = (/** @type {boolean} */ hidden, /** @type {string} */ selector) =>
+    hidden ? `${selector} { display: none; }\n` : "";
+  const dots = options.greyDots
+    ? `#win-minimize::before, #win-maximize::before, #win-close::before { color: #8a8a8a; }`
+    : `#win-minimize::before { color: #febc2e; }
+#win-maximize::before { color: #28c840; }
+#win-close::before { color: #ff5f57; }`;
+  const font =
+    options.font === "iosevka"
+      ? `@font-face { font-family: "gg sans"; src: local("Iosevka"); }
+@font-face { font-family: "gg sans mono"; src: local("Iosevka"); }`
+      : "";
+  // the server list is 52px wide, not 72: Discord keeps 72px for it whatever its own width, so the whole
+  // body moves 20px to the left and the list 20px back to the right; the icons shrink from 48px to 40px
+  const servers = options.narrowServers
+    ? `#app-body { margin-left: -20px; }
+#rail-nav { left: 20px; width: 52px; min-width: 52px; max-width: 52px; }
+#rail, #rail-list { width: 52px; min-width: 52px; max-width: 52px; }
+#rail-list #mana-tooltip-hover { width: 40px; height: 40px; }
+#home, #guild, #folder, #rail-add, #rail-discover { padding-left: 0; padding-right: 20px; }`
+    : "";
+  // the wallpaper's dim: black over the picture and under everything else, as see-through as the slider says
+  const dim = Math.round(Math.min(Math.max(options.dim, 0), 1) * 255)
+    .toString(16)
+    .padStart(2, "0");
+
+  return `:root {
+    --bg-primary: #14141400;
+    --bg-secondary: #14141414;
+    --bg-tertiary: #14141429;
+    --bg-elevated: #1c1c1cf2;
+    --channeltextarea-background: #ffffff0a;
+    --text-normal: #d6d6d6;
+    --text-muted: #a3a3a3;
+    --ui-border-color: #ffffff1f;
+    --accent-color: ${accent()};
+    --background-mod-subtle: #ffffff0f;
+    --background-mod-normal: #ffffff1a;
+    --background-mod-strong: #ffffff29;
+    --background-modifier-hover: #ffffff0f;
+    --background-modifier-active: #ffffff1a;
+    --background-modifier-selected: #ffffff24;
+    --radius-scale: ${(options.corners / 8).toFixed(3)};
+    --rice-line: #ffffff1f;
 }
 
-/** @param {boolean} on */
-function setTheme(on) {
+@font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-Regular.ttf"); }
+@font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-SemiBold.ttf"); }
+${font}
+
+#workspace > #app-title { position: absolute; top: 8px; right: -20px; width: 120px; height: 32px; background: #00000000; padding: 0; margin: 0; }
+#title-bar { background: #00000000; justify-content: flex-end; gap: 8px; padding: 0; margin: 0; height: 32px; width: 120px; }
+#nav-back, #nav-forward, #title-bar #app-title, #bug-reporter { display: none; }
+#channel-header { padding-right: 340px; border-color: var(--rice-line); border-width: 0 0 1px 0; }
+#friends-new-gdm { margin-right: 340px; }
+BalanceWidgetPill > div { margin-right: 336px; }
+
+#frame-drag { top: 0; left: auto; right: 226px; width: 100px; height: 48px; min-height: 48px; }
+#frame-drag::before { content: "⠿"; position: absolute; left: 42px; top: 14px; color: #ffffff3d; font-family: "Iosevka"; font-size: 16px; line-height: 20px; }
+
+#window-controls { top: 8px; right: 8px; gap: 2px; }
+#window-controls svg { display: none; }
+#win-minimize, #win-maximize, #win-close { width: 26px; height: 32px; background: #00000000; }
+#win-minimize::before, #win-maximize::before, #win-close::before { content: "●"; font-family: "Iosevka"; font-size: 22px; line-height: 22px; }
+${dots}
+#win-minimize:hover, #win-maximize:hover { background: #ffffff1a; }
+#win-close:hover { background: #d0403c; }
+
+#workspace { background: #000000${dim}; }
+
+#rail-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; }
+${servers}
+#sidebar-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; border-radius: 0; }
+#guild-header-row { border-color: var(--rice-line); border-width: 0 0 1px 0; }
+#member-list-aside { background: #00000000; border-color: var(--rice-line); border-width: 0 0 0 1px; }
+
+#user-panels-host { left: 72px; bottom: 0; padding-right: 56px; }
+#user-panels { background: #00000000; border-radius: 0; border-color: var(--rice-line); border-width: 1px 1px 0 0; }
+#mute-chevron, #deafen-chevron { width: 16px; }
+#account-row { gap: 2px; }
+
+#composer-area { padding: 0; margin: 0; }
+#composer-backing { background: #00000000; border-radius: 0; border-color: var(--rice-line); border-width: 1px 0 0 0; }
+#composer-scroller { padding-left: 30px; }
+#composer-scroller::before { content: "❯"; position: absolute; left: 14px; top: 16px; color: #d6d6d6; font-family: "Iosevka"; font-size: 18px; font-weight: 600; line-height: 20px; }
+
+${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(options.hideGift, "GiftIcon > div")}${hide(options.hideApps, "#apps")}${hide(options.hideSticker, "#sticker")}${hide(options.hideStore, "#dm-nitro-row, #dm-shop-row, #dm-quests")}${hide(options.hideAddServer, "#rail-add")}${hide(options.hideDiscover, "#rail-discover")}
+#user-settings-* { background: #181818; }
+#user-settings-content-anchor, #user-settings-content { background: #141414; }
+#user-settings-search { background: #ffffff0a; }
+#user-settings-close { background: #14141400; }
+`;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// the wallpaper, as a block of Quick CSS for Sunbird's shader-background plugin: the picture covering the
+// window, shaded where the misty sky is brightest, dimmed, with a little film grain. No quotes or
+// apostrophes inside the shader: Sunbird's CSS reader would take them for the start of a string.
+// RICE_BLUR and RICE_GRAIN are numbers the block is written with: shader-background reads no @param from
+// Quick CSS, so the shader cannot ask for them. The dim is not in here: the look draws it, so its slider
+// needs no new block
+
+const WALLPAPER_SHADER = `fn rice_noise(p: vec2f) -> f32 {
+   var q = fract(vec3f(p.x, p.y, p.x) * 0.1031);
+   q = q + dot(q, vec3f(q.y, q.z, q.x) + 33.33);
+   return fract((q.x + q.y) * q.z);
+}
+
+fn rice_picture(pos: vec2f) -> vec3f {
+   let uv = sunbird_cover(pos);
+   let radius = RICE_BLUR * sunbird.scale;
+   if (radius < 0.5) {
+      return sunbird_image(uv).rgb;
+   }
+   // how far one window pixel is in the picture, then two rings of six samples around the middle
+   let size = sunbird_image_size();
+   let step = 1.0 / (size * max(sunbird.resolution.x / size.x, sunbird.resolution.y / size.y));
+   var sum = sunbird_image(uv).rgb;
+   for (var i = 0; i < 6; i++) {
+      let a = f32(i) * 1.0471976;
+      let near = vec2f(cos(a), sin(a)) * radius * 0.5;
+      let far = vec2f(cos(a + 0.5235988), sin(a + 0.5235988)) * radius;
+      sum = sum + sunbird_image(uv + near * step).rgb + sunbird_image(uv + far * step).rgb;
+   }
+   return sum / 13.0;
+}
+
+@fragment
+fn main(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+   let p = pos.xy / sunbird.resolution;
+   var color = rice_picture(pos.xy);
+
+   // shade: darker around the top right, then towards the edges
+   let sky = 0.4 * (1.0 - clamp(length((p - vec2f(0.7, 0.0)) / vec2f(0.6, 0.8)), 0.0, 1.0));
+   let edge = 0.45 * clamp((length((p - vec2f(0.6, 0.4)) / 0.8485281) - 0.35) / 0.65, 0.0, 1.0);
+   color = color * (1.0 - sky) * (1.0 - edge);
+
+   // grain: the same for a pixel every frame, so it does not flicker
+   let grain = (rice_noise(floor(pos.xy / sunbird.scale)) - 0.5) * 0.035 * RICE_GRAIN;
+   return vec4f(clamp(color + grain, vec3f(0.0), vec3f(1.0)), 1.0);
+}
+}
+`;
+
+/** The Quick CSS that draws the wallpaper with the wallpaper tab's numbers. */
+function wallpaperCss() {
+  return `/**
+ * @name discord-rice wallpaper
+ * @image ${WALLPAPER_FILE}
+ */
+@shader background {
+const RICE_BLUR: f32 = ${options.blur.toFixed(1)};
+const RICE_GRAIN: f32 = ${options.grain ? "1.0" : "0.0"};
+
+${WALLPAPER_SHADER}`;
+}
+
+/** Whether Sunbird's Quick CSS holds the wallpaper block: with these numbers, with others, or not at all. */
+function wallpaperState() {
+  let quick = "";
+  try {
+    quick = phoenix.themes?.quickCss() ?? "";
+  } catch {
+    return "unknown";
+  }
+  const plain = (/** @type {string} */ text) => text.replace(/\s+/g, " ").trim();
+  if (plain(quick).includes(plain(wallpaperCss()))) return "set";
+  return quick.includes("@shader background") ? "other" : "missing";
+}
+
+// ---------------------------------------------------------------------------------------------------
+// applying
+
+/**
+ * What is hidden through Sunbird's own switch, and the function that shows it again. The call buttons have
+ * no name a rule could use, so they go this way.
+ * @type {(() => void) | null}
+ */
+let showCalls = null;
+
+function apply() {
   const themes = phoenix.themes;
   if (!themes || !themes.supported()) {
     phoenix.ui.toast("discord-rice: this Discord build can't be themed");
     return;
   }
   try {
-    if (on) {
-      const entry = themeEntry();
-      if (!entry) {
-        phoenix.ui.toast(`discord-rice: ${THEME_FILE} is not in the themes folder`);
-        return;
-      }
-      themes.apply(entry.id);
+    if (options.on) {
+      if (!themes.setCss(lookCss())) phoenix.log.warn("discord-rice: Sunbird took nothing from the look");
     } else {
       themes.clear();
     }
   } catch (error) {
     phoenix.ui.toast(`discord-rice: ${error}`);
   }
+  const hideCalls = options.on && options.hideCalls;
+  if (hideCalls && !showCalls) {
+    showCalls = phoenix.ui.hide("dm.call");
+  } else if (!hideCalls && showCalls) {
+    showCalls();
+    showCalls = null;
+  }
+}
+
+let applyQueued = false;
+
+/** Applies soon, once, however many changes a dragged slider sends. */
+function applySoon() {
+  if (applyQueued) return;
+  applyQueued = true;
+  phoenix.sleep(60).then(() => {
+    applyQueued = false;
+    apply();
+  });
 }
 
 // ---------------------------------------------------------------------------------------------------
-// fonts
-
-/**
- * The installed family called `name`, whatever its case, or "" when there is none.
- * @param {string} name
- * @param {string[]} families
- */
-function installed(name, families) {
-  const wanted = name.trim().toLowerCase();
-  return wanted ? families.find(family => family.toLowerCase() === wanted) ?? "" : "";
-}
-
-/**
- * Sets Discord's two fonts from what the panel saved. Empty names leave the fonts to the theme file, which
- * brings Iosevka. A family the computer doesn't have is left out: Sunbird would show the system's font for
- * it, which is further from the rice than the theme's.
- * @param {boolean} say whether to tell the user about a font that is not installed
- */
-function applyFonts(say) {
-  const fonts = phoenix.fonts;
-  if (!fonts || !fonts.supported()) {
-    if (say) phoenix.ui.toast("discord-rice: this Discord build's fonts can't be changed");
-    return;
-  }
-  const askedMain = saved("font", "");
-  const askedMono = saved("codeFont", "");
-  if (!askedMain.trim() && !askedMono.trim()) {
-    fonts.clear();
-    return;
-  }
-  const families = fonts.list();
-  const main = installed(askedMain, families);
-  const mono = installed(askedMono, families);
-  if (say) {
-    for (const [asked, found] of [[askedMain, main], [askedMono, mono]]) {
-      if (asked.trim() && !found) phoenix.ui.toast(`discord-rice: no font called "${asked.trim()}" is installed`);
-    }
-  }
-  if (main || mono) fonts.set({ main, mono });
-  else fonts.clear();
-}
-
-// ---------------------------------------------------------------------------------------------------
-// the panel
+// the window
 
 /** @type {Phoenix.FloatingPanelHandle | null} */
 let panel = null;
-let tab = saved("tab", "about");
-/** What was typed in the font boxes and not applied yet. */
-let draftFont = saved("font", "");
-let draftCodeFont = saved("codeFont", "");
+let tab = String(store.get("tab") ?? "about");
+/** What is typed in the colour box and not a full colour yet. */
+let colourDraft = options.colour;
+
+/**
+ * A switch that sets one option and applies it.
+ * @param {keyof typeof DEFAULTS} key
+ * @param {string} title
+ * @param {string} description
+ * @returns {Phoenix.PageSection}
+ */
+function toggle(key, title, description) {
+  return {
+    type: "switch",
+    title,
+    description,
+    value: options[key] === true,
+    onToggle: on => {
+      setOption(key, /** @type {never} */ (on));
+      applySoon();
+      redraw();
+    },
+  };
+}
 
 /** A fetch-style summary, like the old rice's about tab. */
 function aboutText() {
-  const entry = themeEntry();
-  const theme = entry ? (entry.active ? "discord-rice, on" : "discord-rice, off") : "discord-rice, file not found";
-  const font = saved("font", "").trim() || "Iosevka (the theme's)";
+  const wallpaper = { set: "misty forest", other: "your own Quick CSS", missing: "not set, see the wallpaper tab", unknown: "?" };
   const rows = [
-    ["theme", theme],
+    ["theme", options.on ? "discord-rice" : "off"],
     ["plugin", `discord-rice ${PLUGIN_VERSION}`],
     ["client", "Discord Phoenix, through Sunbird"],
     ["wm", "tiled, no gaps"],
-    ["font", font],
-    ["colors", "greyscale"],
-    ["wallpaper", "misty forest"],
+    ["font", options.font === "iosevka" ? "Iosevka" : "Discord's own"],
+    ["colors", options.colours === "custom" ? accent() : "greyscale"],
+    ["wallpaper", wallpaper[wallpaperState()]],
   ];
   const lines = ["rice@discord", "------------"];
   for (const [name, value] of rows) lines.push(name.padEnd(11) + value);
@@ -147,40 +351,140 @@ function aboutText() {
 
 /** @returns {Phoenix.PageSection[]} */
 function sections() {
-  if (tab === "theme") {
-    const entry = themeEntry();
-    return [
+  if (tab === "look") {
+    /** @type {Phoenix.PageSection[]} */
+    const rows = [
+      { type: "text", title: "# look", text: "font, corners, colours and the window. changes show straight away." },
       {
-        type: "switch",
-        title: "theme",
-        description: entry
-          ? "turns discord-rice on or off. off brings back Discord's own look."
-          : `${THEME_FILE} is not in the themes folder, so there is nothing to turn on.`,
-        value: !!(entry && entry.active),
-        onToggle: on => {
-          setTheme(on);
+        type: "select",
+        title: "font",
+        description: "discord's own keeps iosevka for the prompt and the window dots.",
+        value: options.font,
+        options: [
+          { label: "iosevka", value: "iosevka" },
+          { label: "discord's own", value: "discord" },
+        ],
+        onChange: value => {
+          setOption("font", value === "discord" ? "discord" : "iosevka");
+          applySoon();
           redraw();
         },
       },
       {
+        type: "slider",
+        title: "corners",
+        readout: options.corners === 0 ? "sharp" : `${options.corners}px`,
+        min: 0,
+        max: 12,
+        step: 1,
+        value: options.corners,
+        onSlide: value => {
+          setOption("corners", Math.round(value));
+          applySoon();
+          redraw();
+        },
+      },
+      {
+        type: "select",
+        title: "colours",
+        description: "grey, or one colour of your own for buttons, links and pings.",
+        value: options.colours,
+        options: [
+          { label: "grey", value: "grey" },
+          { label: "one colour of your own", value: "custom" },
+        ],
+        onChange: value => {
+          setOption("colours", value === "custom" ? "custom" : "grey");
+          applySoon();
+          redraw();
+        },
+      },
+    ];
+    if (options.colours === "custom") {
+      rows.push({
+        type: "field",
+        title: "your colour",
+        description: "as #rrggbb. it applies once it is a full colour.",
+        value: colourDraft,
+        onInput: text => {
+          colourDraft = text;
+          if (/^#[0-9a-fA-F]{6}$/.test(text.trim())) {
+            setOption("colour", text.trim());
+            applySoon();
+          }
+        },
+      });
+    }
+    rows.push(
+      toggle("greyDots", "grey window dots", "instead of yellow / green / red. the close dot still turns red under the mouse."),
+      toggle("narrowServers", "narrow server list", "52px with smaller icons, as in the old rice. off is Discord's 72px."),
+    );
+    return rows;
+  }
+
+  if (tab === "wallpaper") {
+    const state = wallpaperState();
+    const status = {
+      set: "the wallpaper block is in Sunbird's Quick CSS, with the blur and grain below.",
+      other: "Sunbird's Quick CSS holds a wallpaper block with another blur or grain, or another wallpaper. to use the ones below, copy the block and paste it over the old one.",
+      missing: "Sunbird's Quick CSS has no wallpaper block yet, so the window is plain dark. copy the block below and paste it there.",
+      unknown: "could not read Sunbird's Quick CSS.",
+    };
+    return [
+      {
         type: "text",
-        title: "options",
+        title: "# wallpaper",
         text:
-          "colours, corners, the wallpaper's dim, blur and grain, and what is hidden are the theme's own " +
-          "settings. Sunbird keeps them in Settings > Sunbird > Themes: press the cog on discord-rice.",
+          `the picture is ${WALLPAPER_FILE} in Sunbird's themes folder: put any PNG or JPEG there under that name. ` +
+          "Sunbird's shader-background plugin draws it from a block of Quick CSS, which only you can paste: " +
+          "Settings > Sunbird > Themes > Quick CSS. dim acts at once; blur and grain are part of the block.",
+      },
+      state === "set" ? { type: "text", text: status[state] } : { type: "notice", title: "quick css", text: status[state] },
+      {
+        type: "slider",
+        title: "dim",
+        readout: options.dim.toFixed(2),
+        min: 0,
+        max: 1,
+        step: 0.05,
+        value: options.dim,
+        onSlide: value => {
+          setOption("dim", Math.round(value * 20) / 20);
+          applySoon();
+          redraw();
+        },
+      },
+      {
+        type: "slider",
+        title: "blur",
+        readout: options.blur === 0 ? "sharp" : `${options.blur}px`,
+        min: 0,
+        max: 24,
+        step: 1,
+        value: options.blur,
+        onSlide: value => {
+          setOption("blur", Math.round(value));
+          redraw();
+        },
+      },
+      {
+        type: "switch",
+        title: "film grain",
+        value: options.grain,
+        onToggle: on => {
+          setOption("grain", on);
+          redraw();
+        },
       },
       {
         type: "buttons",
         buttons: [
           {
-            label: "reload theme",
+            label: "copy the wallpaper block",
+            primary: state !== "set",
             onPress: () => {
-              try {
-                phoenix.themes?.reload();
-              } catch (error) {
-                phoenix.ui.toast(`discord-rice: ${error}`);
-              }
-              redraw();
+              phoenix.ui.copy(wallpaperCss());
+              phoenix.ui.toast("copied. paste it into Quick CSS in Settings > Sunbird > Themes");
             },
           },
           {
@@ -193,76 +497,59 @@ function sections() {
               }
             },
           },
+          { label: "check again", onPress: redraw },
         ],
       },
     ];
   }
-  if (tab === "font") {
+
+  if (tab === "hide") {
     return [
-      {
-        type: "text",
-        title: "font",
-        text: "the theme brings Iosevka. for another one, type the name of a font installed on this computer and press apply. empty boxes go back to the theme's.",
-      },
-      {
-        type: "field",
-        title: "font",
-        value: draftFont,
-        onInput: text => {
-          draftFont = text;
-        },
-      },
-      {
-        type: "field",
-        title: "code font",
-        description: "for code blocks.",
-        value: draftCodeFont,
-        onInput: text => {
-          draftCodeFont = text;
-        },
-      },
-      {
-        type: "buttons",
-        buttons: [
-          {
-            label: "apply",
-            primary: true,
-            onPress: () => {
-              store.set("font", draftFont.trim());
-              store.set("codeFont", draftCodeFont.trim());
-              applyFonts(true);
-              redraw();
-            },
-          },
-          {
-            label: "the theme's font",
-            onPress: () => {
-              draftFont = "";
-              draftCodeFont = "";
-              store.set("font", "");
-              store.set("codeFont", "");
-              applyFonts(false);
-              redraw();
-            },
-          },
-        ],
-      },
+      { type: "text", title: "# hide", text: "on = hidden. changes show straight away." },
+      toggle("hideStore", "nitro, shop and quests", "the three rows at the top of the DM list."),
+      toggle("hideGift", "gift button", "in the chat bar."),
+      toggle("hideApps", "apps button", "in the chat bar."),
+      toggle("hideSticker", "sticker button", "in the chat bar."),
+      toggle("hideBell", "notification bell", "in the channel header. right-click a channel for its notification settings."),
+      toggle("hideInbox", "inbox button", "next to the window dots."),
+      toggle("hideCalls", "call buttons in DMs", "the voice and video call buttons in a DM's header. Sunbird hides both or neither."),
+      toggle("hideAddServer", "add a server button", "the + under your servers. hidden, an invite link still joins a server."),
+      toggle("hideDiscover", "discover button", "the compass under your servers."),
     ];
   }
+
   return [
     { type: "code", text: aboutText(), monospace: true },
+    toggle("on", "theme", "off brings back Discord's own look. the wallpaper is Quick CSS and stays behind it."),
     {
       type: "text",
-      text: "the rice on Discord Phoenix. the look is the theme file; this button is the plugin. options are in the theme tab.",
+      text:
+        "not in Phoenix yet, because Sunbird has no way to do them: the home logos, folder looks, per-server " +
+        "hiding, glass menus, the solid bar on the selected channel, times in [brackets].",
+    },
+    {
+      type: "buttons",
+      buttons: [
+        {
+          label: "reset defaults",
+          danger: true,
+          onPress: () => {
+            for (const key of Object.keys(DEFAULTS)) setOption(/** @type {never} */ (key), /** @type {never} */ (DEFAULTS[key]));
+            colourDraft = "";
+            apply();
+            redraw();
+          },
+        },
+      ],
     },
   ];
 }
 
 /** @returns {Phoenix.PanelHeaderItem[]} */
 function header() {
-  return TABS.map(name => ({
+  return TABS.map((name, index) => ({
     type: "button",
-    label: name,
+    label: `${index + 1} ${name}`,
     primary: name === tab,
     onPress: () => {
       tab = name;
@@ -272,10 +559,15 @@ function header() {
   }));
 }
 
+/** The title, as wide for every tab (no-break spaces after the short names), so the tabs stay put. */
+function title() {
+  return `discord-rice  ~/.config/discord-rice/${`${tab}.conf`.padEnd(14, "\u00a0")}`;
+}
+
 function redraw() {
   if (!panel) return;
   panel.setHeader(header());
-  if (!panel.update({ title: "discord-rice", sections: sections() })) panel = null;
+  if (!panel.update({ title: title(), sections: sections() })) panel = null;
 }
 
 function openPanel() {
@@ -285,23 +577,24 @@ function openPanel() {
     return;
   }
   if (!TABS.includes(tab)) tab = "about";
-  draftFont = saved("font", "");
-  draftCodeFont = saved("codeFont", "");
+  colourDraft = options.colour;
+  const x = store.get("panelX");
+  const y = store.get("panelY");
   panel = phoenix.ui.showFloatingPanel({
-    title: "discord-rice",
+    title: title(),
     sections: sections(),
     header: header(),
-    width: 420,
+    width: 520,
     maxHeight: "fit",
     minimizable: false,
-    x: saved("panelX", undefined),
-    y: saved("panelY", undefined),
+    x: typeof x === "number" ? x : undefined,
+    y: typeof y === "number" ? y : undefined,
     onClose: () => {
       panel = null;
     },
-    onMove: (x, y) => {
-      store.set("panelX", x);
-      store.set("panelY", y);
+    onMove: (left, top) => {
+      store.set("panelX", left);
+      store.set("panelY", top);
     },
   });
 }
@@ -320,16 +613,16 @@ const removeButton = phoenix.ui.addHeaderButton({
 phoenix.settings.define({
   open: {
     type: "button",
-    title: "Open the discord-rice panel",
-    description: "The same panel as the button in the channel header.",
+    title: "Open the discord-rice window",
+    description: "The same window as the button in the channel header.",
     onPress: openPanel,
   },
 });
 
-applyFonts(false);
+apply();
 
-// the first start with the plugin: show the panel once, as the old rice does
-if (!saved("welcomed", false)) {
+// the first start with the plugin: show the window once, as the old rice does
+if (store.get("welcomed") !== true) {
   store.set("welcomed", true);
   openPanel();
 }
@@ -338,6 +631,6 @@ phoenix.onUnload(() => {
   removeButton();
   if (panel) panel.close();
   panel = null;
-  const fonts = phoenix.fonts;
-  if (fonts && fonts.supported()) fonts.clear();
+  if (showCalls) showCalls();
+  showCalls = null;
 });
