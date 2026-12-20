@@ -1,0 +1,128 @@
+/**
+ * @name discord-rice (phone)
+ * @description The discord-rice colours for Discord on a phone, through Sunbird: dark grey, light grey words, no blue.
+ * @author Plyxen
+ * @version 0.8.3
+ * @source https://github.com/Plyxen/discord-rice
+ * @mode dark
+ * @param accent color #d6d6d6 Accent
+ */
+
+/* The phone half of discord-rice, for Sunbird (github.com/sunbird-tools/sunbird) on Android and iOS.
+
+   A theme on a phone is colours and nothing else: Sunbird there has no wallpaper, no rules for parts of the
+   screen and no corner size, so the tiled panes, the hidden buttons and the terminal windows of the desktop
+   look stay on the desktop. What carries over is the palette: the same greys, the softened red, green and
+   yellow, and one accent in place of Discord's blue.
+
+   To use it: Settings > Sunbird > Themes > "Import from a link", and paste
+   https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/discord-rice-phone.theme.css
+
+   The colours are the desktop file's table (discord-rice.theme.css next to this one), with the surfaces made
+   solid, since nothing is drawn behind them on a phone. Checked against Sunbird's own list of phone colours,
+   not on a phone. */
+
+:root {
+    --bg-primary: #141414;
+    --bg-secondary: #141414;
+    --bg-tertiary: #141414;
+    --bg-elevated: #1c1c1c;
+    --channeltextarea-background: #1d1d1d;
+    --text-normal: #d6d6d6;
+    --ui-border-color: #ffffff1f;
+    --accent-color: var(--param-accent);
+    --background-modifier-hover: #ffffff0f; --background-modifier-active: #ffffff1a;
+    --background-modifier-selected: #ffffff24; --content-inventory-overlay-text-secondary: #d6d6d6;
+    --input-text-default: #d6d6d6; --input-text-error-default: #d6d6d6; --reaction-text-default: #d6d6d6;
+    --text-default: #d6d6d6; --control-icon-only-icon-active: #d6d6d6; --icon-strong: #d6d6d6;
+    --interactive-icon-active: #d6d6d6; --interactive-icon-hover: #d6d6d6; --interactive-text-hover: #d6d6d6;
+    --app-message-embed-secondary-text: #ebebeb; --content-inventory-overlay-text-primary: #ebebeb;
+    --reaction-text-active: #ebebeb; --reaction-text-hover: #ebebeb; --text-strong: #ebebeb;
+    --channels-default: #a3a3a3; --text-subtle: #a3a3a3; --channel-icon: #a3a3a3;
+    --control-icon-only-icon-default: #a3a3a3; --icon-default: #a3a3a3; --icon-subtle: #a3a3a3;
+    --interactive-icon-default: #a3a3a3; --interactive-text-default: #a3a3a3;
+    --input-placeholder-text-default: #808080; --text-muted: #808080; --interactive-text-muted: #808080;
+    --header-secondary: #a3a3a3; --gradient-progress-pill-background: #808080; --icon-muted: #808080;
+    --interactive-muted: #808080; --spine-default: #808080; --button-outline-primary-text: #fafafa;
+    --reaction-text-reacted-default: #fafafa; --interactive-background-selected: #ffffff24;
+    --interactive-text-active: #fafafa; --message-background-hover: #ffffff08;
+    --background-mod-muted: #ffffff0f; --background-mod-subtle: #ffffff0f;
+    --interactive-background-hover: #ffffff0f; --reaction-background-default: #ffffff0f;
+    --user-profile-background-hover: #ffffff0f; --background-accent: #262626;
+    --background-mod-normal: #ffffff14; --control-critical-secondary-background-default: #ffffff14;
+    --control-secondary-background-default: #ffffff14; --checkbox-background-default: #ffffff14;
+    --switch-background-default: #ffffff14; --switch-background-hover: #ffffff14;
+    --badge-secondary-background: #ffffff14; --progressbar-track-background: #ffffff14;
+    --slider-track-background: #262626; --control-icon-only-background-active: #ffffff1a;
+    --interactive-background-active: #ffffff1a; --background-mod-strong: #ffffff24;
+    --checkbox-background-hover: #ffffff24; --control-critical-secondary-background-active: #ffffff33;
+    --control-secondary-background-active: #ffffff33; --control-critical-primary-icon-default: #141414;
+    --control-critical-primary-icon-hover: #141414; --control-critical-primary-icon-active: #141414;
+    --control-critical-primary-text-default: #141414; --control-critical-primary-text-hover: #141414;
+    --control-critical-primary-text-active: #141414; --control-expressive-icon-default: #141414;
+    --control-expressive-icon-hover: #141414; --control-expressive-icon-active: #141414;
+    --control-expressive-text-default: #141414; --control-expressive-text-hover: #141414;
+    --control-expressive-text-active: #141414; --control-overlay-primary-icon-default: #141414;
+    --control-overlay-primary-icon-hover: #141414; --control-overlay-primary-icon-active: #141414;
+    --control-overlay-primary-text-default: #141414; --control-overlay-primary-text-hover: #141414;
+    --control-overlay-primary-text-active: #141414; --text-overlay-light: #141414;
+    --switch-thumb-background-selected-default: #141414; --switch-thumb-icon-default: #141414;
+    --checkbox-icon-active: #141414; --badge-critical-text: #141414; --badge-expressive-text: #141414;
+    --badge-notification-text: #141414; --badge-success-text: #141414; --badge-warning-text: #141414;
+    --control-secondary-icon-default: #d6d6d6; --control-secondary-icon-hover: #d6d6d6;
+    --control-secondary-icon-active: #d6d6d6; --control-secondary-text-default: #d6d6d6;
+    --control-secondary-text-hover: #d6d6d6; --control-secondary-text-active: #d6d6d6;
+    --control-overlay-secondary-icon-default: #d6d6d6; --control-overlay-secondary-icon-hover: #d6d6d6;
+    --control-overlay-secondary-icon-active: #d6d6d6; --control-overlay-secondary-text-default: #d6d6d6;
+    --control-overlay-secondary-text-hover: #d6d6d6; --control-overlay-secondary-text-active: #d6d6d6;
+    --control-overlay-primary-background-active: #d6d6d6; --input-border-active: #d6d6d6;
+    --badge-secondary-text: #d6d6d6; --reaction-border-reacted-default: #d6d6d6;
+    --control-expressive-background-default: #fafafa; --control-overlay-primary-background-default: #fafafa;
+    --badge-expressive-background: #fafafa; --switch-thumb-background-default: #a3a3a3;
+    --control-overlay-secondary-background-default: #00000080;
+    --control-overlay-secondary-background-active: #00000066; --app-frame-border: #ffffff14;
+    --border-feedback-critical: #262626; --border-focus: #262626; --border-normal: #ffffff14;
+    --border-strong: #ffffff14; --border-subtle: #ffffff14; --checkbox-border-default: #ffffff14;
+    --radio-border-default: #ffffff14; --switch-border-default: #ffffff14; --border-muted: #ffffff0d;
+    --control-critical-secondary-border-default: #ffffff0d;
+    --control-critical-secondary-border-hover: #ffffff0d;
+    --control-critical-secondary-border-active: #ffffff0d;
+    --control-overlay-secondary-border-default: #ffffff0d;
+    --control-overlay-secondary-border-hover: #ffffff0d; --control-overlay-secondary-border-active: #ffffff0d;
+    --control-secondary-border-default: #ffffff0d; --control-secondary-border-active: #ffffff0d;
+    --input-border-default: #ffffff0d; --switch-border-selected-default: #ffffff0d;
+    --reaction-border-default: #ffffff0d; --switch-border-selected-hover: #ffffff24;
+    --control-critical-primary-border-default: #ffffff1f; --control-critical-primary-border-hover: #ffffff1f;
+    --control-critical-primary-border-active: #ffffff1f; --control-overlay-primary-border-default: #ffffff1f;
+    --control-overlay-primary-border-hover: #ffffff1f; --control-overlay-primary-border-active: #ffffff1f;
+    --control-primary-border-default: #ffffff1f; --control-primary-border-hover: #ffffff1f;
+    --control-primary-border-active: #ffffff1f; --checkbox-border-selected-default: #ffffff1f;
+    --checkbox-border-selected-hover: #ffffff1f; --icon-status-dnd: #df7e86; --icon-voice-muted: #df7e86;
+    --status-danger: #df7e86; --text-status-dnd: #df7e86; --input-border-error-default: #df7e86;
+    --background-feedback-notification: #df7e86; --badge-critical-background: #df7e86;
+    --badge-notification-background: #df7e86; --control-critical-secondary-icon-default: #df7e86;
+    --control-critical-secondary-icon-hover: #df7e86; --control-critical-secondary-icon-active: #df7e86;
+    --control-critical-secondary-text-default: #df7e86; --control-critical-secondary-text-hover: #df7e86;
+    --control-critical-secondary-text-active: #df7e86; --icon-status-online: #6bbc89;
+    --status-online: #6bbc89; --status-positive: #6bbc89; --status-positive-background: #6bbc89;
+    --text-status-online: #6bbc89; --badge-success-background: #6bbc89; --icon-status-idle: #d2af67;
+    --status-warning: #d2af67; --text-status-idle: #d2af67; --badge-warning-background: #d2af67;
+    --icon-status-offline: #808080; --text-status-offline: #808080; --status-speaking: #5be479;
+    --control-critical-primary-background-default: #ce6e77;
+    --control-critical-primary-background-active: #ac505b; --icon-feedback-critical: #f08d95;
+    --text-feedback-critical: #f08d95; --icon-feedback-positive: #7bcc98; --text-feedback-positive: #7bcc98;
+    --icon-feedback-warning: #e2bf76; --text-feedback-warning: #e2bf76; --icon-feedback-info: #8fbee0;
+    --notice-background-positive: #5bac7a; --background-feedback-critical: #3d292b;
+    --background-feedback-positive: #25362b; --background-feedback-warning: #3a3325;
+    --background-feedback-info: #29333a; --polls-victor-fill: #6bbc891a; --mention-background: #d6d6d61a;
+    --polls-voted-fill: #d6d6d61a; --message-mentioned-background-default: #fafafa0d;
+    --message-mentioned-background-hover: #fafafa0a; --message-highlight-background-default: #d6d6d612;
+    --message-highlight-background-hover: #d6d6d60d; --reaction-background-reacted-default: #d6d6d633;
+    --reaction-background-reacted-hover: #d6d6d64d; --background-scrim: #000000b3;
+    --background-scrim-lightbox: #000000e6; --background-code: #ffffff0f; --control-brand-foreground: #d6d6d6;
+    --control-brand-foreground-new: #d6d6d6; --togglebutton-background-selected: #ffffff24;
+    --togglebutton-background-selected-hover: #ffffff33; --togglebutton-border-active: #d6d6d6;
+    --switch-thumb-icon-active: #d6d6d6; --datepicker-range-background-default: #ffffff24;
+    --datepicker-range-background-hover: #ffffff33; --button-outline-brand-background-hover: #d6d6d6;
+    --button-outline-brand-border-active: #a3a3a3; --mobile-legacy-button-secondary-border-default: #313131;
+}

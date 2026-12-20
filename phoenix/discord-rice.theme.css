@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter.
  * @author Plyxen
- * @version 0.8.1
+ * @version 0.8.3
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -197,25 +197,25 @@
 
 /* ---- no top bar ----
    The bar, emptied, lies over the right end of the channel header, around the window buttons, and the header
-   keeps that much room free: 184px, at the header's full height. Sunbird cannot work out sizes, so the
-   numbers are fixed: 204px is that room and the 20px the bar keeps for Discord's own window buttons, which
+   keeps that much room free: 100px, at the header's full height. Sunbird cannot work out sizes, so the
+   numbers are fixed: 120px is that room and the 20px the bar keeps for Discord's own window buttons, which
    -20px puts outside the window */
-#workspace > #app-title { position: absolute; top: 0; right: -20px; width: 204px; height: 48px; background: #00000000; padding: 0; margin: 0; }
-#title-bar { background: #00000000; justify-content: flex-end; gap: 8px; padding: 0; margin: 0; height: 48px; width: 204px; }
+#workspace > #app-title { position: absolute; top: 0; right: -20px; width: 120px; height: 48px; background: #00000000; padding: 0; margin: 0; }
+#title-bar { background: #00000000; justify-content: flex-end; gap: 8px; padding: 0; margin: 0; height: 48px; width: 120px; }
 #nav-back, #nav-forward, #title-bar #app-title, #bug-reporter { display: none; }
-#channel-header { padding-right: 184px; border-color: var(--rice-line); border-width: 0 0 1px 0; }
+#channel-header { padding-right: 100px; border-color: var(--rice-line); border-width: 0 0 1px 0; }
 /* the topic is a button that stretches to the header's buttons: as wide as its words instead, so the
    empty room after them no longer opens the topic */
 #channel-header-topic { flex-grow: 0; }
-#friends-new-gdm { margin-right: 184px; } /* the Friends page's header */
-BalanceWidgetPill > div { margin-right: 180px; } /* the Quests page's header */
+#friends-new-gdm { margin-right: 100px; } /* the Friends page's header */
+BalanceWidgetPill > Clickable > div { margin-right: 96px; } /* the Quests page's header */
 
 /* the window is dragged by two boxes: Discord's drag strip and its top bar. A press on either never reaches
    a button under it, and a rule cannot cut holes in them, so neither lies over the header's buttons. The
    strip is the top edge of the whole window, 16px high: Windows keeps the top 8px for resizing, which leaves
    8px to drag by and only the very top of the header's buttons under it. The bar is the free room left of
    the window buttons, above.
-   For 100px more of that room, as a grip, write 284px for 184px, 280px for 180px and 304px for 204px in the
+   For 100px more of that room, as a grip, write 200px for 100px, 196px for 96px and 224px for 120px in the
    lines above, and add:
      #title-bar::before { content: "⠿"; position: absolute; left: 42px; top: 14px; color: #ffffff3d; font-family: "Iosevka"; font-size: 16px; line-height: 20px; } */
 #frame-drag { top: 0; left: 0; right: 0; height: 16px; min-height: 16px; }
@@ -287,8 +287,10 @@ BalanceWidgetPill > div { margin-right: 180px; } /* the Quests page's header */
    width; the 56px gives back what the panel loses by starting there */
 #user-panels-host { left: 72px; bottom: 0; padding-right: 56px; }
 #user-panels { background: #00000000; border-radius: 0; border-color: var(--rice-line); border-width: 1px 1px 0 0; padding-left: 0; padding-right: 0; }
-/* room for the name: narrower arrows next to the mute and deafen buttons, and no spare room at the sides */
+/* room for the name: narrower arrows next to the mute and deafen buttons, and no spare room at the sides.
+   Their hover fill is the selected channel's bar colour; tinted faint, it is a hover like any other */
 #mute-chevron, #deafen-chevron { width: 16px; }
+#mute-button div, #deafen-button div { background-tint: #ffffff0f; }
 #account-row { gap: 0; padding-left: 4px; padding-right: 2px; }
 
 /* the chat bar: a prompt on the wallpaper, with a line above it */
@@ -310,26 +312,29 @@ GiftIcon > div { display: var(--param-gift); }
 #rail-discover { display: var(--param-discover); }
 
 /* ---- the settings window. Its panes use the chat's see-through surfaces, so without these rules the
-   chat shows through its text ---- */
+   chat shows through its text. The window's own box comes first: the right pane's title bar is part of it,
+   and without a colour there the app shows through the bar ---- */
+#layer-trap-user-settings > #*-scrim > #* > div > div { background: #141414; }
 #user-settings-* { background: #181818; } /* the list on the left, with its header */
 #user-settings-content-anchor,
 #user-settings-content { background: #141414; } /* the page on the right */
 #user-settings-search { background: #ffffff0a; }
 #user-settings-close { background: #14141400; }
 
-/* ---- floating windows: dialogs, right-click and dropdown menus, tooltips. A thin light border, the small
+/* ---- floating windows: dialogs, right-click and dropdown menus. A thin light border, the small
    corners (8px here is the corner size: Sunbird scales a rule's corners with --radius-scale) and a dark
    tint. No blur behind them: rules can't do that.
    A dialog is a terminal window: its title is a bar with a line under it (pulled out over Discord's 24px
    of padding, and further on the right, where the box cuts it off: some dialogs keep their title narrower), the close button sits small in that bar, and a line runs above its buttons. These parts
-   have no names of their own ("el" is every unnamed part), so the rules go by where each sits ---- */
+   have no names of their own ("el" is every unnamed part), so the rules go by where each sits.
+   Tooltips are left alone: Discord draws one thin line around each, and a border on the box Sunbird can
+   name would be a second line, around the room that box keeps for the tooltip's arrow ---- */
 #mana-modal-content > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; overflow: hidden; }
 #mana-modal-content > div > div > #el > #mh.0.0.0.0 { border-color: var(--rice-line); border-width: 0 0 1px 0; padding: 7px 100px 7px 14px; margin: -24px -80px 0 -24px; }
 #mana-modal-content > div > div > #el > #el { margin-top: -7px; margin-right: -8px; }
 #mana-modal-content > div > div > #el > #el svg { width: 16px; height: 16px; }
 #mana-modal-content > div > div > #el > div:not([id]) { border-color: var(--rice-line); border-width: 1px 0 0 0; padding-top: 12px; padding-bottom: 12px; }
 #overlay-trap-* > div > div > #el, #overlay-trap-* ScaleFade > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }
-#layers-tips #mana-tooltip-of* { border: 1px solid #ffffff33; border-radius: 8px; }
 
 /* messages: the hover band stops short of the left edge and has the corners */
 #chat-item > #msg { margin-left: 4px; border-radius: 11px; }

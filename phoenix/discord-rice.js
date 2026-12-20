@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.8.1
+// @version 0.8.3
 // @author Plyxen
 // @platform desktop
 
@@ -38,7 +38,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.8.1";
+const PLUGIN_VERSION = "0.8.3";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -403,7 +403,7 @@ function lookCss() {
   // The title bar, emptied, is the room the header keeps free left of the window dots, at the bar's full
   // height; the grip makes that room 100px wider and marks it
   const grip = options.drag === "grip";
-  const reserved = grip ? 284 : 184;
+  const reserved = grip ? 200 : 100;
   const drag = `#frame-drag { top: 0; left: 0; right: 0; height: 16px; min-height: 16px; }${
     grip
       ? `
@@ -429,7 +429,7 @@ function lookCss() {
 #folder #mana-tooltip-hover::before { ${tile(48)} }
 #folder #mana-tooltip-hover::after { content: "${icon("folder")}"; position: absolute; left: 15.5px; top: 15px; color: #bfbfbf; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }`
     : "";
-  // dialogs, menus and tooltips (the rules at the end) are the old theme's floating windows: a thin light
+  // dialogs and menus (the rules at the end) are the old theme's floating windows: a thin light
   // border, the small corners (written as 8px: Sunbird scales a rule's corners with the corner size) and a
   // dark tint, without the blur, which rules can't do. A dialog is a terminal window like the rice's own:
   // its title is a bar with a line under it (pulled out over Discord's 24px of padding, and further on the right, where the box cuts it off: some dialogs keep their title narrower), the close button
@@ -470,7 +470,7 @@ ${font}
 #channel-header { padding-right: ${reserved}px; border-color: var(--rice-line); border-width: 0 0 1px 0; }
 #channel-header-topic { flex-grow: 0; }
 #friends-new-gdm { margin-right: ${reserved}px; }
-BalanceWidgetPill > div { margin-right: ${reserved - 4}px; }
+BalanceWidgetPill > Clickable > div { margin-right: ${reserved - 4}px; }
 
 ${drag}
 
@@ -496,6 +496,7 @@ ${folders}
 #user-panels-host { left: 72px; bottom: 0; padding-right: 56px; }
 #user-panels { background: #00000000; border-radius: 0; border-color: var(--rice-line); border-width: 1px 1px 0 0; padding-left: 0; padding-right: 0; }
 #mute-chevron, #deafen-chevron { width: 16px; }
+#mute-button div, #deafen-button div { background-tint: #ffffff0f; }
 #account-row { gap: 0; padding-left: 4px; padding-right: 2px; }
 
 #composer-area { padding: 0; margin: 0; }
@@ -508,6 +509,7 @@ ${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(
 #user-settings-content-anchor, #user-settings-content { background: #141414; }
 #user-settings-search { background: #ffffff0a; }
 #user-settings-close { background: #14141400; }
+#layer-trap-user-settings > #*-scrim > #* > div > div { background: #141414; }
 
 #mana-modal-content > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; overflow: hidden; }
 #mana-modal-content > div > div > #el > #mh.0.0.0.0 { border-color: var(--rice-line); border-width: 0 0 1px 0; padding: 7px 100px 7px 14px; margin: -24px -80px 0 -24px; }
@@ -515,7 +517,6 @@ ${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(
 #mana-modal-content > div > div > #el > #el svg { width: 16px; height: 16px; }
 #mana-modal-content > div > div > #el > div:not([id]) { border-color: var(--rice-line); border-width: 1px 0 0 0; padding-top: 12px; padding-bottom: 12px; }
 #overlay-trap-* > div > div > #el, #overlay-trap-* ScaleFade > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }
-#layers-tips #mana-tooltip-of* { border: 1px solid #ffffff33; border-radius: 8px; }
 #chat-item > #msg { margin-left: 4px; border-radius: 11px; }
 `;
 }
