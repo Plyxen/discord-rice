@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.9.0
+// @version 0.9.1
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -40,7 +40,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.9.0";
+const PLUGIN_VERSION = "0.9.1";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -1166,12 +1166,12 @@ ${words(`#sunbird-code-${index}::before`, "discord-rice", 14, 8, `color: ${T1}; 
 ${words(`#sunbird-code-${index}::after`, `~/.config/discord-rice/${tab}.conf`, 102, 8, `color: ${T5};`)}`,
     },
     {
-      s: { type: "buttons", buttons: [{ label: " ", onPress: closePanel }] },
+      s: { type: "buttons", buttons: [{ label: "", onPress: closePanel }] },
       css: (row, index) =>
         `${row} { position: absolute; right: 8px; top: 7px; }
 ${blank(button(index, 0), 24, 23, `border-radius: ${corner(Math.min(options.corners, 3))}; color: ${T4};`)}
 ${button(index, 0)}:hover { background: ${HOVER}; color: ${T1}; }
-${words(`${button(index, 0)}::before`, "×", 8, 1, "font-size: 15px;")}`,
+${words(`${button(index, 0)}::before`, "✕", 5, 1, "font-size: 15px;")}`,
     },
   ];
 }
@@ -1450,8 +1450,8 @@ function sections() {
  */
 function chrome() {
   return styled()
-    ? { title: "\u00a0", closable: false, minimizable: false, drag: "header", width: WINDOW_WIDTH, maxHeight: "fit" }
-    : { title: `discord-rice\u00a0\u00a0~/.config/discord-rice/${tab}.conf`, closable: true, minimizable: false, drag: "header", width: 730, maxHeight: "fit" };
+    ? { title: "\u00a0", closable: false, minimizable: false, dismissOnOutsidePress: true, drag: "header", width: WINDOW_WIDTH, maxHeight: "fit" }
+    : { title: `discord-rice\u00a0\u00a0~/.config/discord-rice/${tab}.conf`, closable: true, minimizable: false, dismissOnOutsidePress: true, drag: "header", width: 730, maxHeight: "fit" };
 }
 
 /**
