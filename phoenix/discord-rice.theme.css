@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter.
  * @author Plyxen
- * @version 0.8.3
+ * @version 0.8.4
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -335,6 +335,9 @@ GiftIcon > div { display: var(--param-gift); }
 #mana-modal-content > div > div > #el > #el svg { width: 16px; height: 16px; }
 #mana-modal-content > div > div > #el > div:not([id]) { border-color: var(--rice-line); border-width: 1px 0 0 0; padding-top: 12px; padding-bottom: 12px; }
 #overlay-trap-* > div > div > #el, #overlay-trap-* ScaleFade > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }
+/* the emoji, sticker and GIF picker: its own dialog, the same box as a dialog or menu */
+#emoji-picker-dialog { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }
+#emoji-picker-trap, #emoji-picker { background: #121212f2; }
 
 /* messages: the hover band stops short of the left edge and has the corners */
 #chat-item > #msg { margin-left: 4px; border-radius: 11px; }

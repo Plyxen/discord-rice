@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.8.3
+// @version 0.8.4
 // @author Plyxen
 // @platform desktop
 
@@ -38,7 +38,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.8.3";
+const PLUGIN_VERSION = "0.8.4";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -517,6 +517,8 @@ ${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(
 #mana-modal-content > div > div > #el > #el svg { width: 16px; height: 16px; }
 #mana-modal-content > div > div > #el > div:not([id]) { border-color: var(--rice-line); border-width: 1px 0 0 0; padding-top: 12px; padding-bottom: 12px; }
 #overlay-trap-* > div > div > #el, #overlay-trap-* ScaleFade > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }
+#emoji-picker-dialog { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }
+#emoji-picker-trap, #emoji-picker { background: #121212f2; }
 #chat-item > #msg { margin-left: 4px; border-radius: 11px; }
 `;
 }
