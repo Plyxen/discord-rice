@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter.
  * @author Plyxen
- * @version 0.7.1
+ * @version 0.8.0
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -313,6 +313,23 @@ GiftIcon > div { display: var(--param-gift); }
 #user-settings-content { background: #141414; } /* the page on the right */
 #user-settings-search { background: #ffffff0a; }
 #user-settings-close { background: #14141400; }
+
+/* ---- floating windows: dialogs, right-click and dropdown menus, tooltips. A thin light border, the small
+   corners (8px here is the corner size: Sunbird scales a rule's corners with --radius-scale) and a dark
+   tint. No blur behind them: rules can't do that.
+   A dialog is a terminal window: its title is a bar with a line under it (pulled out over Discord's 24px
+   of padding, and further on the right, where the box cuts it off: some dialogs keep their title narrower), the close button sits small in that bar, and a line runs above its buttons. These parts
+   have no names of their own ("el" is every unnamed part), so the rules go by where each sits ---- */
+#mana-modal-content > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; overflow: hidden; }
+#mana-modal-content > div > div > #el > #mh.0.0.0.0 { border-color: var(--rice-line); border-width: 0 0 1px 0; padding: 7px 100px 7px 14px; margin: -24px -80px 0 -24px; }
+#mana-modal-content > div > div > #el > #el { margin-top: -7px; margin-right: -8px; }
+#mana-modal-content > div > div > #el > #el svg { width: 16px; height: 16px; }
+#mana-modal-content > div > div > #el > div:not([id]) { border-color: var(--rice-line); border-width: 1px 0 0 0; padding-top: 12px; padding-bottom: 12px; }
+#overlay-trap-* > div > div > #el, #overlay-trap-* ScaleFade > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }
+#layers-tips #mana-tooltip-of* { border: 1px solid #ffffff33; border-radius: 8px; }
+
+/* messages: the hover band stops short of the left edge and has the corners */
+#chat-item > #msg { margin-left: 4px; border-radius: 11px; }
 
 /* the wallpaper, as the old theme draws it: the picture covering the window, shaded where the misty sky
    is brightest, with a little film grain. The dim is the #workspace rule further up. No quotes or apostrophes inside this block: Sunbird's

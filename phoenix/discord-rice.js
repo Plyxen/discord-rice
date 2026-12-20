@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.7.1
+// @version 0.8.0
 // @author Plyxen
 // @platform desktop
 
@@ -38,7 +38,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.7.1";
+const PLUGIN_VERSION = "0.8.0";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -426,6 +426,13 @@ function lookCss() {
 #folder #mana-tooltip-hover::before { ${tile(48)} }
 #folder #mana-tooltip-hover::after { content: "${icon("folder")}"; position: absolute; left: 15.5px; top: 15px; color: #bfbfbf; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }`
     : "";
+  // dialogs, menus and tooltips (the rules at the end) are the old theme's floating windows: a thin light
+  // border, the small corners (written as 8px: Sunbird scales a rule's corners with the corner size) and a
+  // dark tint, without the blur, which rules can't do. A dialog is a terminal window like the rice's own:
+  // its title is a bar with a line under it (pulled out over Discord's 24px of padding, and further on the right, where the box cuts it off: some dialogs keep their title narrower), the close button
+  // sits small in that bar, and a line runs above its buttons. These parts have no names of their own
+  // ("el" is every unnamed part), so the rules go by where each sits in its box.
+  // A message's hover band stops 4px short of the left edge and has the corners.
   // the wallpaper's dim: black over the picture and under everything else, as see-through as the slider says
   const dim = Math.round(Math.min(Math.max(options.dim, 0), 1) * 255)
     .toString(16)
@@ -497,6 +504,15 @@ ${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(
 #user-settings-content-anchor, #user-settings-content { background: #141414; }
 #user-settings-search { background: #ffffff0a; }
 #user-settings-close { background: #14141400; }
+
+#mana-modal-content > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; overflow: hidden; }
+#mana-modal-content > div > div > #el > #mh.0.0.0.0 { border-color: var(--rice-line); border-width: 0 0 1px 0; padding: 7px 100px 7px 14px; margin: -24px -80px 0 -24px; }
+#mana-modal-content > div > div > #el > #el { margin-top: -7px; margin-right: -8px; }
+#mana-modal-content > div > div > #el > #el svg { width: 16px; height: 16px; }
+#mana-modal-content > div > div > #el > div:not([id]) { border-color: var(--rice-line); border-width: 1px 0 0 0; padding-top: 12px; padding-bottom: 12px; }
+#overlay-trap-* > div > div > #el, #overlay-trap-* ScaleFade > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }
+#layers-tips #mana-tooltip-of* { border: 1px solid #ffffff33; border-radius: 8px; }
+#chat-item > #msg { margin-left: 4px; border-radius: 11px; }
 `;
 }
 
@@ -1279,8 +1295,8 @@ function body() {
     faint("· drag Discord's window by its top edge or by the gap left of the window dots."),
     faint("· the wallpaper is a file in Sunbird's themes folder: the wallpaper tab opens it.", 0, 2),
     faint(
-      "· not in Phoenix yet, because Sunbird has no way to do them: a look per folder, per-server hiding, glass menus, " +
-        "times in [brackets], a home logo that turns.",
+      "· not in Phoenix yet, because Sunbird has no way to do them: a look per folder, per-server hiding, blur behind menus, " +
+        "a light bar on the menu item under the mouse, times in [brackets], a home logo that turns.",
       0,
       2,
     ),
