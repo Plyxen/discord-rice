@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.7.0
+// @version 0.7.1
 // @author Plyxen
 // @platform desktop
 
@@ -38,7 +38,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.7.0";
+const PLUGIN_VERSION = "0.7.1";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -397,15 +397,19 @@ function lookCss() {
 #home #mana-tooltip-hover::before { ${tile(40)} }
 #home #mana-tooltip-hover:hover { background: #00000000; }`
     : "";
-  // dragging the window. Discord has one strip that drags it, and a button under that strip can't be
-  // pressed, so the strip is either the thin top edge of the whole window, or a grip with room of its own
-  // in the header
+  // dragging the window. Discord has two boxes that drag it, its drag strip and its title bar, and a press on
+  // either never reaches a button under it: a rule can't cut holes in them, or tell a button from the bar it
+  // sits on. So neither lies over the header's buttons. The strip is the thin top edge of the whole window.
+  // The title bar, emptied, is the room the header keeps free left of the window dots, at the bar's full
+  // height; the grip makes that room 100px wider and marks it
   const grip = options.drag === "grip";
   const reserved = grip ? 284 : 184;
-  const drag = grip
-    ? `#frame-drag { top: 0; left: auto; right: 170px; width: 100px; height: 48px; min-height: 48px; }
-#frame-drag::before { content: "⠿"; position: absolute; left: 42px; top: 14px; color: #ffffff3d; font-family: "Iosevka"; font-size: 16px; line-height: 20px; }`
-    : `#frame-drag { top: 0; left: 0; right: 0; height: 16px; min-height: 16px; }`;
+  const drag = `#frame-drag { top: 0; left: 0; right: 0; height: 16px; min-height: 16px; }${
+    grip
+      ? `
+#title-bar::before { content: "⠿"; position: absolute; left: 42px; top: 14px; color: #ffffff3d; font-family: "Iosevka"; font-size: 16px; line-height: 20px; }`
+      : ""
+  }`;
   // the home button: a distro logo in place of Discord's. "node" is every box inside that is not a
   // container, here Discord's own icon. The logo has no colour of its own: it is drawn in the button's,
   // which is brighter under the mouse
@@ -418,7 +422,7 @@ function lookCss() {
       : "";
   // plain folders: one folder icon on a tile in place of the four small server pictures
   const folders = options.plainFolders
-    ? `#folder node { display: none; }
+    ? `#folder > div:not([id]) node { display: none; }
 #folder #mana-tooltip-hover::before { ${tile(48)} }
 #folder #mana-tooltip-hover::after { content: "${icon("folder")}"; position: absolute; left: 15.5px; top: 15px; color: #bfbfbf; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }`
     : "";
@@ -450,8 +454,8 @@ ${colours()}
 @font-face { font-family: "discord-rice tiles"; src: url("fonts/discord-rice-tiles.ttf"); }
 ${font}
 
-#workspace > #app-title { position: absolute; top: 8px; right: -20px; width: 120px; height: 32px; background: #00000000; padding: 0; margin: 0; }
-#title-bar { background: #00000000; justify-content: flex-end; gap: 8px; padding: 0; margin: 0; height: 32px; width: 120px; }
+#workspace > #app-title { position: absolute; top: 0; right: -20px; width: ${reserved + 20}px; height: 48px; background: #00000000; padding: 0; margin: 0; }
+#title-bar { background: #00000000; justify-content: flex-end; gap: 8px; padding: 0; margin: 0; height: 48px; width: ${reserved + 20}px; }
 #nav-back, #nav-forward, #title-bar #app-title, #bug-reporter { display: none; }
 #channel-header { padding-right: ${reserved}px; border-color: var(--rice-line); border-width: 0 0 1px 0; }
 #friends-new-gdm { margin-right: ${reserved}px; }
@@ -1158,9 +1162,9 @@ function body() {
     rows.push(
       heading("window"),
       ...check("greyDots", "grey window dots", "instead of yellow / green / red. they light up on hover."),
-      ...choice("drag", "drag window by", "a thin strip along the top edge of the whole window, or a grip next to the window dots.", [
-        ["edge", "its top edge"],
-        ["grip", "a grip in the header"],
+      ...choice("drag", "drag window by", "the top edge of the whole window and the gap left of the window dots. a grip makes that gap wider.", [
+        ["edge", "edge and gap"],
+        ["grip", "a wider grip"],
       ]),
     );
     return rows;
@@ -1272,7 +1276,7 @@ function body() {
         : "off brings back Discord's own look. a wallpaper in Quick CSS stays behind it.",
     ),
     heading("tips"),
-    faint("· drag Discord's window by its top edge, or by a grip: the look tab has the choice."),
+    faint("· drag Discord's window by its top edge or by the gap left of the window dots."),
     faint("· the wallpaper is a file in Sunbird's themes folder: the wallpaper tab opens it.", 0, 2),
     faint(
       "· not in Phoenix yet, because Sunbird has no way to do them: a look per folder, per-server hiding, glass menus, " +
@@ -1295,12 +1299,13 @@ function sections() {
 
 /**
  * What Sunbird draws around the rows. The laid-out window brings its own title bar, so Sunbird's is left
- * empty and the rows are moved up over it; the window then drags from anywhere.
+ * empty and the rows are moved up over it. It sits in the middle of Discord's window, as the old one did,
+ * and does not move.
  * @returns {Phoenix.FloatingPanelChrome & { title: string }}
  */
 function chrome() {
   return styled()
-    ? { title: "\u00a0", closable: false, minimizable: false, drag: "panel", width: WINDOW_WIDTH, maxHeight: "fit" }
+    ? { title: "\u00a0", closable: false, minimizable: false, drag: "header", width: WINDOW_WIDTH, maxHeight: "fit" }
     : { title: `discord-rice\u00a0\u00a0~/.config/discord-rice/${tab}.conf`, closable: true, minimizable: false, drag: "header", width: 730, maxHeight: "fit" };
 }
 
@@ -1308,6 +1313,12 @@ function chrome() {
  * The window's own layout, as theme rules for the window that is open: the body covers the whole window
  * (Sunbird keeps 12px around it, and its own title row above), and the page starts under the title bar,
  * right of the list of tabs.
+ *
+ * The first rule puts the window in the middle. A plugin can give Sunbird a corner for a window but can't
+ * ask how big Discord's window is, so the box Sunbird places the window with is moved by a rule instead.
+ * That box has no name: it is found as a nameless box in the last of Discord's overlays, which is where
+ * Sunbird keeps its windows. A toast is an overlay after that one, so while one shows the window waits in
+ * the top left corner. Naming more than the last overlay would move Discord's own popouts too.
  */
 function windowCss() {
   if (!panel || !styled()) return "";
@@ -1315,6 +1326,7 @@ function windowCss() {
   return `
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-Regular.ttf"); }
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-SemiBold.ttf"); }
+#workspace > div:not([id]) > div:not([id]):last-child > div:not([id]) { left: 50%; margin-left: -${WINDOW_WIDTH / 2}px; top: 50%; margin-top: -${WINDOW_HEIGHT / 2}px; }
 ${body} { width: ${WINDOW_WIDTH - 2}px; min-height: ${WINDOW_HEIGHT - 2}px; margin: -${SUNBIRD_HEAD}px -12px -12px -12px; padding: ${BAR + 14}px 22px ${STATUS + 22}px ${SIDE + 22}px; gap: 0; }
 ${rows()
   .map((row, index) => (row.css ? row.css(`${body} > div:nth-child(${index + 1})`, index) : ""))
@@ -1348,18 +1360,26 @@ function openPanel() {
   if (!TABS.includes(tab)) tab = "about";
   colourDraft = options.colour;
   resetArmed = false;
+  // the laid-out window is put in the middle by its own rules. Sunbird still needs a corner for it, and
+  // lets a window be as tall as the room under that corner, so it is the highest one there is. The plain
+  // window opens where it was left
   const x = store.get("panelX");
   const y = store.get("panelY");
   panel = phoenix.ui.showFloatingPanel({
     ...chrome(),
     sections: sections(),
-    x: typeof x === "number" ? x : undefined,
-    y: typeof y === "number" ? y : undefined,
+    x: styled() ? 0 : typeof x === "number" ? x : undefined,
+    y: styled() ? 0 : typeof y === "number" ? y : undefined,
     onClose: () => {
       panel = null;
       apply();
     },
     onMove: (left, top) => {
+      if (styled()) {
+        // a drag of the title bar moves nothing on screen, but would leave less room under the corner
+        if (panel) panel.move(0, 0);
+        return;
+      }
       store.set("panelX", left);
       store.set("panelY", top);
     },

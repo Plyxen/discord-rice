@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter.
  * @author Plyxen
- * @version 0.7.0
+ * @version 0.7.1
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -196,23 +196,25 @@
 @font-face { font-family: "gg sans mono"; src: local("Iosevka"); }
 
 /* ---- no top bar ----
-   The bar's buttons (inbox, tools, the update arrow) move over the right end of the channel header, left of
-   the window buttons, and the header keeps that much room free. Sunbird cannot work out sizes, so the
-   numbers are fixed: -20px undoes the room the bar keeps for Discord's own window buttons */
-#workspace > #app-title { position: absolute; top: 8px; right: -20px; width: 120px; height: 32px; background: #00000000; padding: 0; margin: 0; }
-#title-bar { background: #00000000; justify-content: flex-end; gap: 8px; padding: 0; margin: 0; height: 32px; width: 120px; }
+   The bar, emptied, lies over the right end of the channel header, around the window buttons, and the header
+   keeps that much room free: 184px, at the header's full height. Sunbird cannot work out sizes, so the
+   numbers are fixed: 204px is that room and the 20px the bar keeps for Discord's own window buttons, which
+   -20px puts outside the window */
+#workspace > #app-title { position: absolute; top: 0; right: -20px; width: 204px; height: 48px; background: #00000000; padding: 0; margin: 0; }
+#title-bar { background: #00000000; justify-content: flex-end; gap: 8px; padding: 0; margin: 0; height: 48px; width: 204px; }
 #nav-back, #nav-forward, #title-bar #app-title, #bug-reporter { display: none; }
 #channel-header { padding-right: 184px; border-color: var(--rice-line); border-width: 0 0 1px 0; }
 #friends-new-gdm { margin-right: 184px; } /* the Friends page's header */
 BalanceWidgetPill > div { margin-right: 180px; } /* the Quests page's header */
 
-/* the window is dragged by a strip along its top edge. Discord has one strip that drags the window, and a
-   button under it cannot be pressed, so it is 16px high: Windows keeps the top 8px for resizing, which
-   leaves 8px to drag by and only the very top of the header's buttons under it.
-   For a grip with room of its own instead, use these in place of the four lines above and the one below:
-     #channel-header { padding-right: 284px; }  #friends-new-gdm { margin-right: 284px; }
-     BalanceWidgetPill > div { margin-right: 280px; }
-     #frame-drag { top: 0; left: auto; right: 170px; width: 100px; height: 48px; min-height: 48px; } */
+/* the window is dragged by two boxes: Discord's drag strip and its top bar. A press on either never reaches
+   a button under it, and a rule cannot cut holes in them, so neither lies over the header's buttons. The
+   strip is the top edge of the whole window, 16px high: Windows keeps the top 8px for resizing, which leaves
+   8px to drag by and only the very top of the header's buttons under it. The bar is the free room left of
+   the window buttons, above.
+   For 100px more of that room, as a grip, write 284px for 184px, 280px for 180px and 304px for 204px in the
+   lines above, and add:
+     #title-bar::before { content: "⠿"; position: absolute; left: 42px; top: 14px; color: #ffffff3d; font-family: "Iosevka"; font-size: 16px; line-height: 20px; } */
 #frame-drag { top: 0; left: 0; right: 0; height: 16px; min-height: 16px; }
 
 /* window buttons: three dots, grey until the mouse is on one. Then minimise is yellow, maximise green and
@@ -263,8 +265,9 @@ BalanceWidgetPill > div { margin-right: 180px; } /* the Quests page's header */
 #home #mana-tooltip-hover:hover { color: #fafafa; }
 
 /* plain folders: one folder icon on a tile in place of the four small server pictures. Delete the three
-   rules for Discord's own folders */
-#folder node { display: none; }
+   rules for Discord's own folders. The pictures sit in a box without a name; the folder's other boxes stay,
+   because the tooltip with the servers' names is placed by one of them */
+#folder > div:not([id]) node { display: none; }
 #folder #mana-tooltip-hover::before { content: ""; position: absolute; left: 0; top: 4px; color: #ffffff0f; font-family: "discord-rice tiles"; font-size: 48px; line-height: 48px; }
 #folder #mana-tooltip-hover::after { content: ""; position: absolute; left: 15.5px; top: 15px; color: #bfbfbf; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }
 #sidebar-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; border-radius: 0; }
