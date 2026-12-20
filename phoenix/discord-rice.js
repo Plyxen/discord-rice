@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.9.1
+// @version 0.9.2
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -40,7 +40,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.9.1";
+const PLUGIN_VERSION = "0.9.2";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -536,6 +536,11 @@ ${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(
 #mana-modal-content > div > div > #el > #el { margin-top: -7px; margin-right: -8px; }
 #mana-modal-content > div > div > #el > #el svg { width: 16px; height: 16px; }
 #mana-modal-content > div > div > #el > div:not([id]) { border-color: var(--rice-line); border-width: 1px 0 0 0; padding-top: 12px; padding-bottom: 12px; }
+/* a list's selected row (the quick search's top hit, say): Discord paints it in the selected bar's colour
+   (--interactive-background-selected) and its words in the dim text colour, which is the same colour, so it
+   looked like a blank bar. "::box" is what the row paints; tinted faint, it is a selection you can read. A
+   selector ending in ::box may only name IDs, so * stands for the levels between the panel and its rows */
+#mana-modal-content > * > * > #el > * > * > #el::box { background-tint: #ffffff1f; }
 #overlay-trap-* > div > div > #el, #overlay-trap-* ScaleFade > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }
 #emoji-picker-dialog { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }
 #emoji-picker-trap, #emoji-picker { background: #121212f2; }
