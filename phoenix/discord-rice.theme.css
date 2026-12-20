@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter.
  * @author Plyxen
- * @version 0.8.0
+ * @version 0.8.1
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -204,6 +204,9 @@
 #title-bar { background: #00000000; justify-content: flex-end; gap: 8px; padding: 0; margin: 0; height: 48px; width: 204px; }
 #nav-back, #nav-forward, #title-bar #app-title, #bug-reporter { display: none; }
 #channel-header { padding-right: 184px; border-color: var(--rice-line); border-width: 0 0 1px 0; }
+/* the topic is a button that stretches to the header's buttons: as wide as its words instead, so the
+   empty room after them no longer opens the topic */
+#channel-header-topic { flex-grow: 0; }
 #friends-new-gdm { margin-right: 184px; } /* the Friends page's header */
 BalanceWidgetPill > div { margin-right: 180px; } /* the Quests page's header */
 

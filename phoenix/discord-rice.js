@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.8.0
+// @version 0.8.1
 // @author Plyxen
 // @platform desktop
 
@@ -38,7 +38,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.8.0";
+const PLUGIN_VERSION = "0.8.1";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -410,6 +410,9 @@ function lookCss() {
 #title-bar::before { content: "⠿"; position: absolute; left: 42px; top: 14px; color: #ffffff3d; font-family: "Iosevka"; font-size: 16px; line-height: 20px; }`
       : ""
   }`;
+  // the channel topic in the header is a button that stretches to the header's buttons, so the empty room
+  // after its words opened the topic too. It is as wide as its words now (#channel-header-topic); a long
+  // topic is still cut off before the buttons. That room is then empty, not a place to drag by: see above
   // the home button: a distro logo in place of Discord's. "node" is every box inside that is not a
   // container, here Discord's own icon. The logo has no colour of its own: it is drawn in the button's,
   // which is brighter under the mouse
@@ -465,6 +468,7 @@ ${font}
 #title-bar { background: #00000000; justify-content: flex-end; gap: 8px; padding: 0; margin: 0; height: 48px; width: ${reserved + 20}px; }
 #nav-back, #nav-forward, #title-bar #app-title, #bug-reporter { display: none; }
 #channel-header { padding-right: ${reserved}px; border-color: var(--rice-line); border-width: 0 0 1px 0; }
+#channel-header-topic { flex-grow: 0; }
 #friends-new-gdm { margin-right: ${reserved}px; }
 BalanceWidgetPill > div { margin-right: ${reserved - 4}px; }
 
