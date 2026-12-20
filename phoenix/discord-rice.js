@@ -1,15 +1,17 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.8.4
+// @version 0.9.0
 // @author Plyxen
 // @platform desktop
+// @permissions http
 
 // A plugin for Sunbird (github.com/sunbird-tools/sunbird), a third-party mod for Discord Phoenix. It does
 // nothing in the old Discord: Vencord and BetterDiscord use the plugins in vencord-plugins and
 // betterdiscord.
 //
 // What it does: it applies the discord-rice look, and puts a button in the channel header that opens the
-// discord-rice window, where every switch acts at once (about, look, wallpaper, hide, servers). It asks for no
-// permissions, so it cannot read messages, use your account or reach the web.
+// discord-rice window, where every switch acts at once (about, look, wallpaper, hide, servers). It asks for one
+// permission, http, and uses it for one thing: the folder pictures, which Discord loads from this project's
+// page on GitHub. It cannot read messages or use your account.
 //
 // The look reaches Sunbird in one of two ways, and the plugin picks:
 //
@@ -38,7 +40,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.8.4";
+const PLUGIN_VERSION = "0.9.0";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -48,6 +50,18 @@ const ICONS = [
 ];
 /** The character a drawing has in the icon font. */
 const icon = (/** @type {string} */ name) => String.fromCharCode(0xe000 + Math.max(ICONS.indexOf(name), 0));
+// The old rice's folder looks: a name, its ASCII tag and its icon. Each is two pictures in phoenix/folder-looks
+// (icon-<icon>.png and ascii-<name>.png), which Sunbird draws in place of a closed folder's 2×2 grid.
+/** @type {[name: string, ascii: string, icon: string][]} */
+const LOOKS = [
+  ["important", "!!", "star"], ["semi-important", "!", "flag"], ["random", "??", "dices"],
+  ["games", "[>]", "gamepad"], ["friends", "<3", "heart"], ["music", "d|b", "music"], ["code", "</>", "code"],
+  ["school-work", "[=]", "bookopen"], ["art", "*~", "palette"], ["memes", ":P", "ghost"],
+  ["anime", "^.^", "sparkles"], ["hot", "~*~", "flame"], ["night", "zZ", "moon"], ["chill", "c[_]", "coffee"],
+  ["bots", "[o_o]", "bot"], ["dead", "x_x", "skull"], ["archive", "[_]", "archive"], ["home", "~/", "house"],
+  ["terminal", ">_", "terminal"], ["fast", "/!\\", "zap"],
+];
+const LOOKS_URL = "https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/folder-looks/";
 const WALLPAPER_FILE = "discord-rice-wallpaper.jpg";
 const THEME_FILE = "discord-rice.theme.css";
 
@@ -120,6 +134,7 @@ function notInFile() {
   if (options.homeIcon !== "arch") missing.push("a home icon other than arch");
   if (!options.narrowServers) missing.push("the wide server list");
   if (!options.plainFolders) missing.push("Discord's own folders");
+  if (sunbirdFolders()) missing.push("a look on a folder");
   return missing;
 }
 
@@ -423,12 +438,17 @@ function lookCss() {
 #home #mana-tooltip-hover { color: #d6d6d6; }
 #home #mana-tooltip-hover:hover { color: #fafafa; }`
       : "";
-  // plain folders: one folder icon on a tile in place of the four small server pictures
-  const folders = options.plainFolders
-    ? `#folder > div:not([id]) node { display: none; }
+  // plain folders: one folder icon on a tile in place of the four small server pictures. The rules draw
+  // that icon on every folder alike and over a folder's picture, so once a folder has a look, Sunbird
+  // draws the plain folders itself (see sunbirdFolders) and the rules only add the tile.
+  const folders = !options.plainFolders
+    ? ""
+    : sunbirdFolders()
+      ? `#folder #mana-tooltip-hover::before { ${tile(48)} }
+#folder::icon { color: #bfbfbf; }`
+      : `#folder > div:not([id]) node { display: none; }
 #folder #mana-tooltip-hover::before { ${tile(48)} }
-#folder #mana-tooltip-hover::after { content: "${icon("folder")}"; position: absolute; left: 15.5px; top: 15px; color: #bfbfbf; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }`
-    : "";
+#folder #mana-tooltip-hover::after { content: "${icon("folder")}"; position: absolute; left: 15.5px; top: 15px; color: #bfbfbf; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }`;
   // dialogs and menus (the rules at the end) are the old theme's floating windows: a thin light
   // border, the small corners (written as 8px: Sunbird scales a rule's corners with the corner size) and a
   // dark tint, without the blur, which rules can't do. A dialog is a terminal window like the rice's own:
@@ -655,6 +675,17 @@ function apply() {
   // the wallpaper came from the theme file until now, and the plugin's own look has none without Quick CSS
   if (before === "file" && via === "own" && wallpaperState() === "missing") {
     phoenix.ui.toast("discord-rice: the theme file can't show that, so the wallpaper now needs Quick CSS. see the wallpaper tab");
+  }
+  const plain = options.on && sunbirdFolders();
+  if (plain && !releasePlainFolders && folderUi.plainFolderIcons) {
+    try {
+      releasePlainFolders = folderUi.plainFolderIcons();
+    } catch (error) {
+      phoenix.log.warn(`discord-rice: plain folders: ${error}`);
+    }
+  } else if (!plain && releasePlainFolders) {
+    releasePlainFolders();
+    releasePlainFolders = null;
   }
   const hideCalls = options.on && options.hideCalls;
   if (hideCalls && !showCalls) {
@@ -1014,6 +1045,96 @@ function aboutText() {
   return lines.join("\n");
 }
 
+// ---------------------------------------------------------------------------------------------------
+// folder looks
+
+/** What a newer Sunbird adds to phoenix.ui: a picture for a folder, its own plain folders, and a row in a folder's menu. */
+const folderUi = /** @type {{ setFolderIcon?: (folder: string, url: string) => () => void, plainFolderIcons?: () => () => void, addMenuAction?: (row: { target: string, label: string, onPress: (menu: { id: string, folderId?: string }) => void }) => () => void }} */ (
+  /** @type {unknown} */ (phoenix.ui)
+);
+/** The pictures showing now: a folder's id, and what takes its picture away. */
+const folderPictures = /** @type {Map<string, () => void>} */ (new Map());
+/** The folder the servers tab picks a look for: the one whose menu was used last. */
+let lookFolder = "";
+/** Gives Sunbird's own plain folders back, while they are held. */
+let releasePlainFolders = /** @type {(() => void) | null} */ (null);
+
+/**
+ * Whether Sunbird draws the plain folders and not the rice's rules. A rule can't tell one folder from
+ * another, so the rules' folder icon would lie over every folder's picture; Sunbird's plain folders leave
+ * a folder with a picture alone. So Sunbird draws them from the first look on, and the rules do until then.
+ */
+function sunbirdFolders() {
+  return options.plainFolders && folderPictures.size > 0 && !!folderUi.plainFolderIcons;
+}
+
+/** A folder's saved look, the name of a picture, or "" for Discord's own grid. */
+function folderLook(/** @type {string} */ folder) {
+  const look = store.get("folder." + folder);
+  return typeof look === "string" && /^(icon|ascii)-[a-z-]+$/.test(look) ? look : "";
+}
+
+/** Shows a folder's saved look, or takes its picture away when it has none. */
+function showFolderLook(/** @type {string} */ folder) {
+  const remove = folderPictures.get(folder);
+  if (remove) remove();
+  folderPictures.delete(folder);
+  const look = folderLook(folder);
+  if (!look || !folderUi.setFolderIcon) return;
+  try {
+    folderPictures.set(folder, folderUi.setFolderIcon(folder, `${LOOKS_URL}${look}.png`));
+  } catch (error) {
+    phoenix.log.warn(`discord-rice: folder look: ${error}`);
+  }
+}
+
+/** Keeps a folder's look and shows it. */
+function setFolderLook(/** @type {string} */ folder, /** @type {string} */ look) {
+  if (look) store.set("folder." + folder, look);
+  else store.delete("folder." + folder);
+  const before = sunbirdFolders();
+  showFolderLook(folder);
+  // the first look hands the plain folders to Sunbird, and the last one gone hands them back to the rules
+  if (before !== sunbirdFolders()) apply();
+  redraw();
+}
+
+/**
+ * The looks to pick from, for the folder whose menu was used last: the old rice's icons and ASCII tags.
+ * @returns {Row[]}
+ */
+function folderRows() {
+  if (!folderUi.setFolderIcon) {
+    return [faint("a look per folder needs a newer Sunbird than this one: it has no way for a plugin to set a folder's picture yet.", 0, 16)];
+  }
+  if (!lookFolder) {
+    return [heading("folder look"), faint("right-click a folder in the server list and pick Folder look.")];
+  }
+  const now = folderLook(lookFolder);
+  const picks = (/** @type {string} */ name, /** @type {[look: string, text: string][]} */ looks) =>
+    field(
+      name,
+      "",
+      looks.map(([look, shown]) => ({
+        label: label(shown),
+        primary: !styled() && now === look,
+        onPress: () => setFolderLook(lookFolder, look),
+      })),
+      // a rule's text can't hold a backslash, so the pill shows the set-minus sign, which Iosevka draws the same
+      index => looks.map(([look, shown], at) => pill(button(index, at), shown.replace(/\\/g, "∖"), now === look)).join("\n"),
+    );
+  return [
+    heading("folder look"),
+    faint(
+      options.plainFolders && !folderUi.plainFolderIcons
+        ? "for the folder you right-clicked. this Sunbird can't show a picture under plain folders: switch plain folders off above to see it."
+        : "for the folder you right-clicked. the picture takes the place of its folder icon, or its 2×2 grid, while the folder is closed.",
+    ),
+    ...picks("icon", [["", "none"], ...LOOKS.map(([, , drawing]) => /** @type {[string, string]} */ ([`icon-${drawing}`, drawing]))]),
+    ...picks("ascii", LOOKS.map(([name, ascii]) => /** @type {[string, string]} */ ([`ascii-${name}`, ascii]))),
+  ];
+}
+
 /** Opens a tab. */
 function openTab(/** @type {string} */ name) {
   tab = name;
@@ -1279,7 +1400,8 @@ function body() {
         "your distro on the home button. discord brings back discord's own.",
         HOME_ICONS.map(name => [name, name === "popos" ? "pop!_os" : name]),
       ),
-      faint("not in Phoenix yet: hiding single servers, a look per folder, b/w icons. Sunbird's rules can't tell one server or folder from another.", 0, 16),
+      ...folderRows(),
+      faint("not in Phoenix yet: hiding single servers, b/w icons. Sunbird's rules can't tell one server from another.", 0, 16),
     ];
   }
 
@@ -1302,7 +1424,7 @@ function body() {
     faint("· drag Discord's window by its top edge or by the gap left of the window dots."),
     faint("· the wallpaper is a file in Sunbird's themes folder: the wallpaper tab opens it.", 0, 2),
     faint(
-      "· not in Phoenix yet, because Sunbird has no way to do them: a look per folder, per-server hiding, blur behind menus, " +
+      "· not in Phoenix yet, because Sunbird has no way to do them: per-server hiding, blur behind menus, " +
         "a light bar on the menu item under the mouse, times in [brackets], a home logo that turns.",
       0,
       2,
@@ -1433,7 +1555,35 @@ phoenix.settings.define({
   },
 });
 
+// the saved folder looks first: with one showing, the look is applied another way (see sunbirdFolders)
+for (const key of store.keys()) {
+  if (key.startsWith("folder.")) showFolderLook(key.slice(7));
+}
+
 apply();
+
+// the row in a folder's menu that opens the servers tab for that folder. A Sunbird from before folder rows
+// refuses the target, and the tab then says what is missing.
+/** @type {(() => void) | null} */
+let removeFolderRow = null;
+try {
+  if (folderUi.setFolderIcon && folderUi.addMenuAction) {
+    removeFolderRow = folderUi.addMenuAction({
+      target: "folder",
+      label: "Folder look",
+      onPress: menu => {
+        lookFolder = String(menu.folderId ?? menu.id ?? "");
+        if (!lookFolder) return;
+        tab = "servers";
+        store.set("tab", tab);
+        if (panel) redraw();
+        else openPanel();
+      },
+    });
+  }
+} catch (error) {
+  phoenix.log.info(`discord-rice: no Folder look row on this Sunbird: ${error}`);
+}
 
 // the first start with the plugin: show the window once, as the old rice does
 if (store.get("welcomed") !== true) {
@@ -1447,4 +1597,9 @@ phoenix.onUnload(() => {
   panel = null;
   if (showCalls) showCalls();
   showCalls = null;
+  if (removeFolderRow) removeFolderRow();
+  for (const remove of folderPictures.values()) remove();
+  folderPictures.clear();
+  if (releasePlainFolders) releasePlainFolders();
+  releasePlainFolders = null;
 });
