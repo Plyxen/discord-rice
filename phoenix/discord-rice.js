@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.9.2
+// @version 0.9.3
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -29,9 +29,12 @@
 //
 // The discord-rice window is laid out like the old rice's (its own title bar, tabs down the side, boxes,
 // sliders, a status bar) by rules that go with the look. Sunbird takes a theme file or a plugin's rules, not
-// both, so the laid-out window needs the second way: while the look comes through the theme file the window
-// is a plain one. With the wallpaper in Quick CSS nothing is lost by the second way, so the plugin takes it
-// whenever the window is open.
+// both, so while the window is open the plugin hands Sunbird its own look instead; closing it puts the
+// theme file back. With the wallpaper in Quick CSS nothing is lost; without that block the wallpaper waits
+// until the window closes. The window is 880 by 600 at most, shrinking to 94% of Discord's width and 88% of
+// its height when Discord's window is smaller (phoenix.ui.windowSize, on Sunbird builds that have it; without
+// it the window stays 880 by 600). At 620px or narrower the tabs move above the page, as the old window's
+// container query did. Its selection colour is the theme's accent, so a colour of your own colours it too.
 //
 // Next to this plugin, in Sunbird's themes folder: discord-rice.theme.css, discord-rice-wallpaper.jpg and
 // the fonts folder. The theme file also works without this plugin, with its options behind the cog in
@@ -40,7 +43,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.9.2";
+const PLUGIN_VERSION = "0.9.3";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -647,12 +650,7 @@ let showCalls = null;
  * wallpaper for as long as it is open.
  */
 function ownForWindow() {
-  if (!panel) return false;
-  try {
-    return (phoenix.themes?.quickCss() ?? "").includes("@shader background");
-  } catch {
-    return false;
-  }
+  return Boolean(panel);
 }
 
 function apply() {
@@ -769,6 +767,12 @@ const BAR = 37;
 const SIDE = 168;
 const NAMES = 125;
 const STATUS = 25;
+/** Under this width the old window put its list of tabs above the page instead of beside it. */
+const NARROW_WIDTH = 620;
+/** The tall row of tabs the narrow window draws under the title bar. */
+const TAB_ROW = 31;
+/** How much lower the page starts in the narrow window, clearing the tabs and reset line. */
+const NARROW_HEAD = TAB_ROW + 30;
 /** What Sunbird draws above a window's rows: its own title row and the space around it. */
 const SUNBIRD_HEAD = 41;
 /** Its colours, brightest text to faintest, then the lines and the selection. */
@@ -777,14 +781,46 @@ const T2 = "#ebebeb";
 const T4 = "#a3a3a3";
 const T5 = "#808080";
 const LINE = "#ffffff1f";
-const SEL = "#d6d6d6";
+/** The selection colour: the theme's accent, so a colour of your own colours the window too. */
+const SEL = () => tint(0.877, 0.09, "#d6d6d6");
 const INK = "#141414";
 const HOVER = "#ffffff0f";
 const NONE = "#00000000";
+/** The window's own dark surface, so scrolled rows never show through its fixed bars. */
+const PANEL_BG = "#141414";
 const RED = "#df7e86";
 
 /** Whether the window's own layout rules are in force. */
 const styled = () => via !== "file";
+
+/** Discord's window size in points, from the host when it has phoenix.ui.windowSize. */
+let windowPoints = null;
+
+/** Reads the window size once; leaves the last one in place when the host can't say. */
+function readWindowSize() {
+  try {
+    const size = typeof phoenix.ui.windowSize === "function" ? phoenix.ui.windowSize() : null;
+    if (size && Number.isFinite(size.width) && Number.isFinite(size.height) && size.width > 0 && size.height > 0) {
+      windowPoints = { width: size.width, height: size.height };
+    }
+  } catch {}
+  return windowPoints;
+}
+
+/**
+ * The rice window's box: the old 880 by 600, shrunk to 94% of Discord's width and 88% of its height when
+ * Discord's window is smaller, as the old CSS's min(880px, 94vw) / min(600px, 88vh) did.
+ * @returns {{ width: number, height: number, narrow: boolean }}
+ */
+function windowBox() {
+  if (!windowPoints) return { width: WINDOW_WIDTH, height: WINDOW_HEIGHT, narrow: false };
+  const width = Math.max(500, Math.min(WINDOW_WIDTH, Math.round(windowPoints.width * 0.94)));
+  const height = Math.max(340, Math.min(WINDOW_HEIGHT, Math.round(windowPoints.height * 0.88)));
+  return { width, height, narrow: width <= NARROW_WIDTH };
+}
+
+/** The narrow window's state, for rows that stack their label above their buttons. */
+const narrowWindow = () => styled() && windowBox().narrow;
 /** A button of the window, as a rule names it. */
 const button = (/** @type {number} */ row, /** @type {number} */ at) => `#sunbird-modal-btn-${row}-${at}`;
 /** Sunbird multiplies every corner by the corner size over 8, so one meant in pixels is written that much bigger. */
@@ -808,7 +844,7 @@ const label = (/** @type {string} */ text) => (styled() ? " " : text);
 const pill = (/** @type {string} */ id, /** @type {string} */ text, /** @type {boolean} */ chosen) => {
   const shape = `width: ${wide(text) + 20}px; min-width: 0; height: 23px; min-height: 0; padding: 0; border-radius: ${corner(Math.min(options.corners, 3))};`;
   return chosen
-    ? `${id}, ${id}:hover { ${shape} border: 1px solid ${SEL}; background: ${SEL}; color: ${INK}; }
+    ? `${id}, ${id}:hover { ${shape} border: 1px solid ${SEL()}; background: ${SEL()}; color: ${INK}; }
 ${words(`${id}::before`, text, 9, 2, "font-weight: 600;")}`
     : `${id} { ${shape} border: 1px solid ${LINE}; background: ${NONE}; color: ${T4}; }
 ${id}:hover { background: ${NONE}; border-color: #ffffff33; color: ${T2}; }
@@ -910,18 +946,19 @@ ${words(`${button(index, 0)}::after`, name, 26, 1, `color: ${on ? T2 : T4};`)}`,
  * @returns {Row[]}
  */
 function field(/** @type {string} */ name, /** @type {string} */ description, buttons, look, gap = 4, edge = 1) {
+  const narrow = narrowWindow();
   /** @type {Row[]} */
   const rows = [
     {
       s: { type: "buttons", title: styled() ? undefined : name, buttons },
       css: (row, index) =>
-        `${row} { margin-top: 14px; padding-left: ${NAMES}px; }
+        `${row} { margin-top: ${narrow ? 32 : 14}px; padding-left: ${narrow ? 0 : NAMES}px; }
 ${row} > div { gap: ${gap}px; align-items: center; }
 ${look(index)}
-${words(`${button(index, 0)}::after`, name, -NAMES - edge, 2 - edge, `color: ${T2};`)}`,
+${words(`${button(index, 0)}::after`, name, narrow ? 0 : -NAMES - edge, narrow ? -18 : 2 - edge, `color: ${T2};`)}`,
     },
   ];
-  if (description) rows.push(faint(description, styled() ? NAMES : 0, edge ? 5 : 6));
+  if (description) rows.push(faint(description, styled() && !narrow ? NAMES : 0, edge ? 5 : 6));
   return rows;
 }
 
@@ -1150,6 +1187,7 @@ function openTab(/** @type {string} */ name) {
 
 /** Closes the window, and with it the rules that lay it out. */
 function closePanel() {
+  sizeWatch++;
   if (panel) panel.close();
   panel = null;
   apply();
@@ -1166,7 +1204,7 @@ function bar() {
       s: { type: "code", monospace: true, text: " " },
       css: (row, index) =>
         `${row} { position: absolute; left: 0; right: 0; top: 0; }
-${bareCode(index, `height: ${BAR}px; border-color: ${LINE}; border-width: 0 0 1px 0;`)}
+${bareCode(index, `height: ${BAR}px; border-color: ${LINE}; border-width: 0 0 1px 0; background: ${PANEL_BG};`)}
 ${words(`#sunbird-code-${index}::before`, "discord-rice", 14, 8, `color: ${T1}; font-weight: 600;`)}
 ${words(`#sunbird-code-${index}::after`, `~/.config/discord-rice/${tab}.conf`, 102, 8, `color: ${T5};`)}`,
     },
@@ -1196,13 +1234,25 @@ function tabs() {
       })),
     },
     css: (row, index) =>
-      `${row} { position: absolute; left: 0; top: ${BAR - 1}px; bottom: ${STATUS}px; width: ${SIDE}px; padding: 8px 0; border-color: ${LINE}; border-width: 0 1px 0 0; }
+      narrowWindow()
+        ? `${row} { position: absolute; left: 0; right: 0; top: ${BAR - 1}px; height: ${TAB_ROW - 1}px; padding: 5px 8px; border-color: ${LINE}; border-width: 0 0 1px 0; background: ${PANEL_BG}; }
+${row} > div { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+${TABS.map((name, at) => {
+  const id = button(index, at);
+  const chosen = name === tab;
+  const width = wide(`${at + 1}  ${name}`) + 12;
+  return `${blank(id, width, 21, chosen ? `background: ${SEL()}; color: ${INK};` : `color: ${T4};`)}
+${id}:hover { ${chosen ? `background: ${SEL()}; color: ${INK};` : `background: ${HOVER}; color: ${T2};`} }
+${words(`${id}::before`, String(at + 1), 6, 2, `color: ${chosen ? "#1414148c" : T5};${chosen ? " font-weight: 600;" : ""}`)}
+${words(`${id}::after`, name, 18, 2, chosen ? "font-weight: 600;" : "")}`;
+}).join("\n")}`
+        : `${row} { position: absolute; left: 0; top: ${BAR - 1}px; bottom: ${STATUS}px; width: ${SIDE}px; padding: 8px 0; border-color: ${LINE}; border-width: 0 1px 0 0; background: ${PANEL_BG}; }
 ${row} > div { flex-direction: column; flex-wrap: nowrap; gap: 1px; }
 ${TABS.map((name, at) => {
   const id = button(index, at);
   const chosen = name === tab;
-  return `${blank(id, SIDE - 1, 27, chosen ? `background: ${SEL}; color: ${INK};` : `color: ${T4};`)}
-${id}:hover { ${chosen ? `background: ${SEL}; color: ${INK};` : `background: ${HOVER}; color: ${T2};`} }
+  return `${blank(id, SIDE - 1, 27, chosen ? `background: ${SEL()}; color: ${INK};` : `color: ${T4};`)}
+${id}:hover { ${chosen ? `background: ${SEL()}; color: ${INK};` : `background: ${HOVER}; color: ${T2};`} }
 ${words(`${id}::before`, String(at + 1), 14, 3, `color: ${chosen ? "#1414148c" : T5};${chosen ? " font-weight: 600;" : ""}`)}
 ${words(`${id}::after`, name, 31, 3, chosen ? "font-weight: 600;" : "")}`;
 }).join("\n")}`,
@@ -1244,7 +1294,12 @@ function reset() {
       ],
     },
     css: (row, index) =>
-      `${row} { position: absolute; left: 14px; bottom: ${STATUS + 8}px; }
+      narrowWindow()
+        ? `${row} { position: absolute; right: 14px; top: ${BAR + TAB_ROW - 1 + 4}px; }
+${blank(button(index, 0), Math.max(wide(text) + 16, 100), 21, `background: ${PANEL_BG}; color: ${resetArmed ? RED : T5};`)}
+${button(index, 0)}:hover { background: ${PANEL_BG}; color: ${resetArmed ? RED : T2}; }
+${words(`${button(index, 0)}::before`, text, 0, 2)}`
+        : `${row} { position: absolute; left: 14px; bottom: ${STATUS + 8}px; }
 ${blank(button(index, 0), SIDE - 28, 25, `color: ${resetArmed ? RED : T5};`)}
 ${button(index, 0)}:hover { background: ${NONE}; color: ${resetArmed ? RED : T2}; }
 ${words(`${button(index, 0)}::before`, text, 0, 4)}`,
@@ -1268,8 +1323,8 @@ function status() {
     },
     css: (row, index) =>
       `${row} { position: absolute; left: 0; right: 0; bottom: 0; }
-#sunbird-code-${index} { height: ${STATUS}px; padding: 3px 12px 3px 60px; border-radius: 0; border-color: ${LINE}; border-width: 1px 0 0 0; background: ${NONE}; color: ${T5}; }
-#sunbird-code-${index}::before { content: "RICE"; position: absolute; left: 0; top: 0; height: ${STATUS - 1}px; padding: 3px 12px 0 12px; background: ${SEL}; color: ${INK}; font-weight: 600; ${small} }
+#sunbird-code-${index} { height: ${STATUS}px; padding: 3px 12px 3px 60px; border-radius: 0; border-color: ${LINE}; border-width: 1px 0 0 0; background: ${PANEL_BG}; color: ${T5}; }
+#sunbird-code-${index}::before { content: "RICE"; position: absolute; left: 0; top: 0; height: ${STATUS - 1}px; padding: 3px 12px 0 12px; background: ${SEL()}; color: ${INK}; font-weight: 600; ${small} }
 #sunbird-code-${index}::after { content: "discord-rice ${PLUGIN_VERSION}"; position: absolute; right: 12px; top: 3px; color: ${T5}; ${small} }`,
   };
 }
@@ -1454,9 +1509,10 @@ function sections() {
  * @returns {Phoenix.FloatingPanelChrome & { title: string }}
  */
 function chrome() {
+  const box = windowBox();
   return styled()
-    ? { title: "\u00a0", closable: false, minimizable: false, dismissOnOutsidePress: true, drag: "header", width: WINDOW_WIDTH, maxHeight: "fit" }
-    : { title: `discord-rice\u00a0\u00a0~/.config/discord-rice/${tab}.conf`, closable: true, minimizable: false, dismissOnOutsidePress: true, drag: "header", width: 730, maxHeight: "fit" };
+    ? { title: "\u00a0", closable: false, minimizable: false, dismissOnOutsidePress: true, drag: "header", width: box.width, maxHeight: box.height }
+    : { title: `discord-rice\u00a0\u00a0~/.config/discord-rice/${tab}.conf`, closable: true, minimizable: false, dismissOnOutsidePress: true, drag: "header", width: Math.min(730, box.width), maxHeight: "fit" };
 }
 
 /**
@@ -1473,11 +1529,14 @@ function chrome() {
 function windowCss() {
   if (!panel || !styled()) return "";
   const body = `#sunbird-panel-${panel.id}`;
+  const box = windowBox();
+  const top = box.narrow ? BAR + NARROW_HEAD : BAR + 14;
+  const left = box.narrow ? 22 : SIDE + 22;
   return `
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-Regular.ttf"); }
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-SemiBold.ttf"); }
-#workspace > div:not([id]) > div:not([id]):last-child > div:not([id]) { left: 50%; margin-left: -${WINDOW_WIDTH / 2}px; top: 50%; margin-top: -${WINDOW_HEIGHT / 2}px; }
-${body} { width: ${WINDOW_WIDTH - 2}px; min-height: ${WINDOW_HEIGHT - 2}px; margin: -${SUNBIRD_HEAD}px -12px -12px -12px; padding: ${BAR + 14}px 22px ${STATUS + 22}px ${SIDE + 22}px; gap: 0; }
+#workspace > div:not([id]) > div:not([id]):last-child > div:not([id]) { left: 50%; margin-left: -${box.width / 2}px; top: 50%; margin-top: -${box.height / 2}px; }
+${body} { width: ${box.width - 2}px; min-height: ${box.height - 2}px; margin: -${SUNBIRD_HEAD}px -12px -12px -12px; padding: ${top}px 22px ${STATUS + 22}px ${left}px; gap: 0; }
 ${rows()
   .map((row, index) => (row.css ? row.css(`${body} > div:nth-child(${index + 1})`, index) : ""))
   .join("\n")}
@@ -1510,6 +1569,7 @@ function openPanel() {
   if (!TABS.includes(tab)) tab = "about";
   colourDraft = options.colour;
   resetArmed = false;
+  readWindowSize();
   // the laid-out window is put in the middle by its own rules. Sunbird still needs a corner for it, and
   // lets a window be as tall as the room under that corner, so it is the highest one there is. The plain
   // window opens where it was left
@@ -1538,6 +1598,23 @@ function openPanel() {
   // route for an open window
   apply();
   updatePanel();
+  watchWindowSize();
+}
+
+let sizeWatch = 0;
+
+/** Follows Discord's window while the rice window is open, resizing and reflowing it as the old 94vw/88vh did. */
+function watchWindowSize() {
+  const mine = ++sizeWatch;
+  const step = () => {
+    if (mine !== sizeWatch || !panel) return;
+    const was = windowBox();
+    readWindowSize();
+    const now = windowBox();
+    if (now.width !== was.width || now.height !== was.height || now.narrow !== was.narrow) redraw();
+    phoenix.sleep(250).then(step);
+  };
+  phoenix.sleep(250).then(step);
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -1597,6 +1674,7 @@ if (store.get("welcomed") !== true) {
 }
 
 phoenix.onUnload(() => {
+  sizeWatch++;
   removeButton();
   if (panel) panel.close();
   panel = null;
