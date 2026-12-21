@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter.
  * @author Plyxen
- * @version 0.9.4
+ * @version 0.9.5
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -307,6 +307,8 @@ BalanceWidgetPill > Clickable > div { margin-right: 96px; } /* the Quests page's
 /* the chat bar: a prompt on the wallpaper, with a line above it */
 #composer-area { padding: 0; margin: 0; }
 #composer-backing { background: #00000000; border-radius: 0; border-color: var(--rice-line); border-width: 1px 0 0 0; }
+/* Discord runs the messages 16px under the bar, which it draws solid. This one is see-through, so they stop at its line */
+#chat-messages-document { padding-bottom: 16px; }
 #composer-scroller { padding-left: 30px; }
 #composer-scroller::before { content: "❯"; position: absolute; left: 14px; top: 16px; color: #d6d6d6; font-family: "Iosevka"; font-size: 18px; font-weight: 600; line-height: 20px; }
 

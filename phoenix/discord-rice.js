@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.9.4
+// @version 0.9.5
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -43,7 +43,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.9.4";
+const PLUGIN_VERSION = "0.9.5";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -533,6 +533,8 @@ ${folders}
 
 #composer-area { padding: 0; margin: 0; }
 #composer-backing { background: #00000000; border-radius: 0; border-color: var(--rice-line); border-width: 1px 0 0 0; }
+/* Discord runs the messages 16px under the bar, which it draws solid. This one is see-through, so they stop at its line */
+#chat-messages-document { padding-bottom: 16px; }
 #composer-scroller { padding-left: 30px; }
 #composer-scroller::before { content: "❯"; position: absolute; left: 14px; top: 16px; color: #d6d6d6; font-family: "Iosevka"; font-size: 18px; font-weight: 600; line-height: 20px; }
 
