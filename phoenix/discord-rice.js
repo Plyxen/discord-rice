@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.9.3
+// @version 0.9.4
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -43,7 +43,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.9.3";
+const PLUGIN_VERSION = "0.9.4";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -419,7 +419,10 @@ function lookCss() {
   // either never reaches a button under it: a rule can't cut holes in them, or tell a button from the bar it
   // sits on. So neither lies over the header's buttons. The strip is the thin top edge of the whole window.
   // The title bar, emptied, is the room the header keeps free left of the window dots, at the bar's full
-  // height; the grip makes that room 100px wider and marks it
+  // height; the grip makes that room 100px wider and marks it.
+  // A Sunbird that reads app-region drags by the channel's, the server's and the Friends page's header too,
+  // wherever there is no button. Most buttons there sit in a "Clickable" and the rest go by name. An older
+  // Sunbird leaves those rules out
   const grip = options.drag === "grip";
   const reserved = grip ? 200 : 100;
   const drag = `#frame-drag { top: 0; left: 0; right: 0; height: 16px; min-height: 16px; }${
@@ -430,7 +433,7 @@ function lookCss() {
   }`;
   // the channel topic in the header is a button that stretches to the header's buttons, so the empty room
   // after its words opened the topic too. It is as wide as its words now (#channel-header-topic); a long
-  // topic is still cut off before the buttons. That room is then empty, not a place to drag by: see above
+  // topic is still cut off before the buttons. The server's name is such a button too (#guild-header)
   // the home button: a distro logo in place of Discord's. "node" is every box inside that is not a
   // container, here Discord's own icon. The logo has no colour of its own: it is drawn in the button's,
   // which is brighter under the mouse
@@ -496,6 +499,12 @@ ${font}
 BalanceWidgetPill > Clickable > div { margin-right: ${reserved - 4}px; }
 
 ${drag}
+#channel-header, #guild-header-row, #friends-main > #el { app-region: drag; }
+#channel-header Clickable > div, #guild-header-row Clickable > div, #channel-header > div:not([id]):last-child > div:not([id]) { app-region: no-drag; }
+#channel-header-parent, #channel-header-title-button, #channel-header-guild-breadcrumb, #channel-header-jump, #channel-header-app-tag, #channel-header-overflow { app-region: no-drag; }
+#dm-header-name, #dm-header-avatar, #dm-header-more, #gdm-header-title-hover { app-region: no-drag; }
+#friends-main > #el TabBar > div > div, #friends-new-gdm { app-region: no-drag; }
+#guild-header { flex-grow: 0; }
 
 #window-controls { top: 8px; right: 8px; gap: 2px; }
 #window-controls svg { display: none; }
@@ -1366,7 +1375,7 @@ function body() {
     rows.push(
       heading("window"),
       ...check("greyDots", "grey window dots", "instead of yellow / green / red. they light up on hover."),
-      ...choice("drag", "drag window by", "the top edge of the whole window and the gap left of the window dots. a grip makes that gap wider.", [
+      ...choice("drag", "drag window by", "the top edge of the whole window and the gap left of the window dots, and the whole header wherever Sunbird can do that. a grip makes the gap wider.", [
         ["edge", "edge and gap"],
         ["grip", "a wider grip"],
       ]),
@@ -1481,7 +1490,7 @@ function body() {
         : "off brings back Discord's own look. a wallpaper in Quick CSS stays behind it.",
     ),
     heading("tips"),
-    faint("· drag Discord's window by its top edge or by the gap left of the window dots."),
+    faint("· drag Discord's window by its top edge, by the gap left of the window dots, or by any empty part of the header if your Sunbird can do that."),
     faint("· the wallpaper is a file in Sunbird's themes folder: the wallpaper tab opens it.", 0, 2),
     faint(
       "· not in Phoenix yet, because Sunbird has no way to do them: per-server hiding, blur behind menus, " +

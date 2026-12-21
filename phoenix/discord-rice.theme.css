@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter.
  * @author Plyxen
- * @version 0.9.2
+ * @version 0.9.4
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -219,6 +219,17 @@ BalanceWidgetPill > Clickable > div { margin-right: 96px; } /* the Quests page's
    lines above, and add:
      #title-bar::before { content: "⠿"; position: absolute; left: 42px; top: 14px; color: #ffffff3d; font-family: "Iosevka"; font-size: 16px; line-height: 20px; } */
 #frame-drag { top: 0; left: 0; right: 0; height: 16px; min-height: 16px; }
+/* a Sunbird that reads app-region drags by the whole header too, the channel's, the server's and the Friends
+   page's, wherever there is no button. Most buttons there sit in a "Clickable" and the rest go by name; the
+   search box is the one box without a name among the buttons. An older Sunbird leaves these lines out and
+   says so in its log. The server's name is a button that would fill its row, so it is as wide as its words,
+   like the topic */
+#channel-header, #guild-header-row, #friends-main > #el { app-region: drag; }
+#channel-header Clickable > div, #guild-header-row Clickable > div, #channel-header > div:not([id]):last-child > div:not([id]) { app-region: no-drag; }
+#channel-header-parent, #channel-header-title-button, #channel-header-guild-breadcrumb, #channel-header-jump, #channel-header-app-tag, #channel-header-overflow { app-region: no-drag; }
+#dm-header-name, #dm-header-avatar, #dm-header-more, #gdm-header-title-hover { app-region: no-drag; }
+#friends-main > #el TabBar > div > div, #friends-new-gdm { app-region: no-drag; }
+#guild-header { flex-grow: 0; }
 
 /* window buttons: three dots, grey until the mouse is on one. Then minimise is yellow, maximise green and
    close red, the old theme's softened ones. A dot takes its button's colour, so the hover reaches it */
