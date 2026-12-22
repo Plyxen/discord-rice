@@ -280,8 +280,10 @@ BalanceWidgetPill > Clickable > div { margin-right: 96px; } /* the Quests page's
 
 /* plain folders: one folder icon on a tile in place of the four small server pictures. Delete the three
    rules for Discord's own folders. The pictures sit in a box without a name; the folder's other boxes stay,
-   because the tooltip with the servers' names is placed by one of them */
-#folder > div:not([id]) node { display: none; }
+   because the tooltip with the servers' names is placed by one of them. They are moved out of the window,
+   not hidden: Discord lights an open folder up in its own colour under the mouse, and paints that light
+   12px big in the corner when its box has no size */
+#folder > div:not([id]) node { position: absolute; left: -200px; }
 #folder #mana-tooltip-hover::before { content: ""; position: absolute; left: 0; top: 4px; color: #ffffff0f; font-family: "discord-rice tiles"; font-size: 48px; line-height: 48px; }
 #folder #mana-tooltip-hover::after { content: ""; position: absolute; left: 15.5px; top: 15px; color: #bfbfbf; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }
 #sidebar-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; border-radius: 0; }

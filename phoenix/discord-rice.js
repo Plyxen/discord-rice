@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.9.5
+// @version 0.9.6
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -43,7 +43,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.9.5";
+const PLUGIN_VERSION = "0.9.6";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -447,12 +447,14 @@ function lookCss() {
   // plain folders: one folder icon on a tile in place of the four small server pictures. The rules draw
   // that icon on every folder alike and over a folder's picture, so once a folder has a look, Sunbird
   // draws the plain folders itself (see sunbirdFolders) and the rules only add the tile.
+  // The pictures are moved out of the window, not hidden: Discord lights an open folder up in the folder's
+  // own colour under the mouse, and paints that light 12px big in the corner when its box has no size.
   const folders = !options.plainFolders
     ? ""
     : sunbirdFolders()
       ? `#folder #mana-tooltip-hover::before { ${tile(48)} }
 #folder::icon { color: #bfbfbf; }`
-      : `#folder > div:not([id]) node { display: none; }
+      : `#folder > div:not([id]) node { position: absolute; left: -200px; }
 #folder #mana-tooltip-hover::before { ${tile(48)} }
 #folder #mana-tooltip-hover::after { content: "${icon("folder")}"; position: absolute; left: 15.5px; top: 15px; color: #bfbfbf; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }`;
   // dialogs and menus (the rules at the end) are the old theme's floating windows: a thin light
