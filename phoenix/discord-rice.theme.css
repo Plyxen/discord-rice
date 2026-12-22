@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter.
  * @author Plyxen
- * @version 0.9.5
+ * @version 0.9.7
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -77,8 +77,9 @@
     /* the old theme's colour table. Discord builds its look from named colours, and Sunbird hands a
        "--name" it does not know as its own straight to Discord, so the table carries over name for name:
        dimmer icons and channel names, lines at 8%, softened red / green / yellow for status and badges,
-       light buttons, faint fills under the mouse. What follows "Accent" (links, the filled buttons,
-       switches that are on) is left to Sunbird, which works it out from that option.
+       light buttons, faint fills under the mouse. Links and the filled buttons are left to Sunbird, which
+       works them out from "Accent". It leaves out switches, checkboxes, sliders and badges that are on, so
+       those are set to that option here, or they stay in Discord's blue.
        The selected channel is the old solid bar with dark words: --interactive-background-selected and
        --interactive-text-active */
     --content-inventory-overlay-text-secondary: #d6d6d6; --input-text-default: #d6d6d6;
@@ -184,6 +185,13 @@
     --message-mentioned-background-default: #fafafa0d; --message-mentioned-background-hover: #fafafa0a;
     --message-highlight-background-default: #d6d6d612; --message-highlight-background-hover: #d6d6d60d;
     --reaction-background-reacted-default: #d6d6d633; --reaction-background-reacted-hover: #d6d6d64d;
+    --control-brand-foreground: var(--param-accent); --switch-thumb-icon-active: var(--param-accent);
+    --checkbox-background-selected-default: var(--param-accent); --checkbox-background-selected-hover: var(--param-accent);
+    --radio-background-selected-default: var(--param-accent); --radio-background-selected-hover: var(--param-accent);
+    --switch-background-selected-default: var(--param-accent); --switch-background-selected-hover: var(--param-accent);
+    --badge-primary-background: var(--param-accent); --badge-primary-border: var(--param-accent);
+    --progressbar-indicator-background: var(--param-accent); --slider-indicator-background: var(--param-accent);
+    --badge-primary-text: #141414; --text-feedback-info: #bacde1;
     --background-scrim: #000000b3; --background-scrim-lightbox: #000000e6;
 }
 
@@ -284,7 +292,12 @@ BalanceWidgetPill > Clickable > div { margin-right: 96px; } /* the Quests page's
    not hidden: Discord lights an open folder up in its own colour under the mouse, and paints that light
    12px big in the corner when its box has no size */
 #folder > div:not([id]) node { position: absolute; left: -200px; }
-#folder #mana-tooltip-hover::before { content: ""; position: absolute; left: 0; top: 4px; color: #ffffff0f; font-family: "discord-rice tiles"; font-size: 48px; line-height: 48px; }
+#folder #hover::before { content: ""; position: absolute; left: 12px; top: 4px; color: #ffffff0f; font-family: "discord-rice tiles"; font-size: 48px; line-height: 48px; }
+/* an open folder shows its icon straight on the grey its servers sit on, as in the old theme. It sits deeper
+   in the list than a closed one: under three nameless boxes or more, not two. A rule for something drawn,
+   like the tile, may only go by names, so the tile hangs in a box of its own, the 72px wide one that watches
+   for the mouse, and that box is see-through in an open folder */
+#rail-list div:not([id]) > div:not([id]) > div:not([id]) > #folder #hover { opacity: 0; }
 #folder #mana-tooltip-hover::after { content: ""; position: absolute; left: 15.5px; top: 15px; color: #bfbfbf; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }
 #sidebar-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; border-radius: 0; }
 #guild-header-row { border-color: var(--rice-line); border-width: 0 0 1px 0; }

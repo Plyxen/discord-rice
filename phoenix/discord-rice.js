@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.9.6
+// @version 0.9.7
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -43,7 +43,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.9.6";
+const PLUGIN_VERSION = "0.9.7";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -316,7 +316,7 @@ function colours() {
     [tint(0.908, 0.09, "#e0e0e0"), ["control-primary-background-default", "checkbox-background-selected-hover", "radio-background-selected-hover"]],
     [tint(0.845, 0.09, "#cccccc"), ["control-primary-background-hover"]],
     [tint(0.781, 0.09, "#b8b8b8"), ["control-primary-background-active"]],
-    [bar, ["control-brand-foreground", "switch-thumb-icon-active", "checkbox-background-selected-default", "radio-background-selected-default", "switch-background-selected-default", "switch-background-selected-hover", "background-brand", "badge-primary-background", "badge-primary-border", "progressbar-indicator-background"]],
+    [bar, ["control-brand-foreground", "switch-thumb-icon-active", "checkbox-background-selected-default", "radio-background-selected-default", "switch-background-selected-default", "switch-background-selected-hover", "background-brand", "badge-primary-background", "badge-primary-border", "progressbar-indicator-background", "slider-indicator-background"]],
     [ink, [...each("control-primary-icon"), ...each("control-primary-text"), ...each("control-critical-primary-icon"), ...each("control-critical-primary-text"), ...each("control-expressive-icon"), ...each("control-expressive-text"), ...each("control-overlay-primary-icon"), ...each("control-overlay-primary-text")]],
     [ink, ["notice-text-critical", "notice-text-info", "notice-text-positive", "notice-text-warning", "text-overlay-light", "switch-thumb-background-selected-default", "switch-thumb-icon-default", "checkbox-icon-active", "radio-thumb-background-active", "badge-critical-text", "badge-expressive-text", "badge-notification-text", "badge-primary-text", "badge-success-text", "badge-warning-text"]],
     [fg, [...each("control-secondary-icon"), ...each("control-secondary-text"), ...each("control-overlay-secondary-icon"), ...each("control-overlay-secondary-text"), "control-expressive-background-active", "control-overlay-primary-background-active", "input-border-active", "badge-secondary-text", "reaction-border-reacted-default"]],
@@ -449,13 +449,20 @@ function lookCss() {
   // draws the plain folders itself (see sunbirdFolders) and the rules only add the tile.
   // The pictures are moved out of the window, not hidden: Discord lights an open folder up in the folder's
   // own colour under the mouse, and paints that light 12px big in the corner when its box has no size.
+  // An open folder shows its icon straight on the grey its servers sit on, as in the old theme: a tile of
+  // its own made a lighter slab there. It sits deeper in the list than a closed one, under three nameless
+  // boxes or more and not two, which is what tells them apart.
+  // A rule for something drawn, like the tile, may only go by names, so the tile hangs in a box of its own,
+  // the 72px wide one that watches for the mouse, and that box is see-through in an open folder.
+  const folderTile = `#folder #hover::before { ${tile(48).replace("left: 0;", "left: 12px;")} }
+#rail-list div:not([id]) > div:not([id]) > div:not([id]) > #folder #hover { opacity: 0; }`;
   const folders = !options.plainFolders
     ? ""
     : sunbirdFolders()
-      ? `#folder #mana-tooltip-hover::before { ${tile(48)} }
+      ? `${folderTile}
 #folder::icon { color: #bfbfbf; }`
       : `#folder > div:not([id]) node { position: absolute; left: -200px; }
-#folder #mana-tooltip-hover::before { ${tile(48)} }
+${folderTile}
 #folder #mana-tooltip-hover::after { content: "${icon("folder")}"; position: absolute; left: 15.5px; top: 15px; color: #bfbfbf; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }`;
   // dialogs and menus (the rules at the end) are the old theme's floating windows: a thin light
   // border, the small corners (written as 8px: Sunbird scales a rule's corners with the corner size) and a
