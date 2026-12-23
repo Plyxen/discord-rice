@@ -7,8 +7,9 @@ Bug reports, fixes and ideas are welcome. This is a small one-person project, so
 [Open an issue](https://github.com/Plyxen/discord-rice/issues/new/choose); there is a form for things that look or work wrong and one for the installers and updaters. What helps most:
 
 - a screenshot,
-- which mod (Vencord, Vesktop or BetterDiscord) and which system,
+- which mod (Vencord, Vesktop, BetterDiscord, or Sunbird on Discord Phoenix) and which system,
 - the theme's version: the about tab of the discord-rice window shows it, and so do the first lines of the theme file,
+- on Discord Phoenix, the versions of Discord and Sunbird too: the names the rules use change with both,
 - for an installer problem, everything the terminal printed.
 
 Discord renames its classes now and then, and parts of the theme stop working until that is caught up with here. Those reports are useful too; the README's [When Discord updates break it](../README.md#when-discord-updates-break-it) lists the parts it usually hits.
@@ -28,6 +29,17 @@ A security problem doesn't go in an issue: see the [security policy](SECURITY.md
 - **BetterDiscord:** `DiscordRice.plugin.js` and `FolderPictures.plugin.js` are built from the Vencord source, so don't edit them. Run `node betterdiscord/src/build.mjs <a Vencord source folder>` and commit what it writes. `CodeBlockButton.plugin.js` and `DiscordRiceUpdater.plugin.js` are written by hand.
 - **The updater:** `vencord-plugins/riceUpdater.desktop/sync.ts` uses nothing but Node, so it can be run on its own against made-up folders and a stand-in for GitHub. Please do that for any change to it: it writes files on other people's PCs.
 
+## Changing the Phoenix version
+
+Discord's native app has its own files, in `phoenix/`, for [Sunbird](https://github.com/sunbird-tools/sunbird). It shares nothing with the old theme but the drawings the icon font is built from.
+
+- The look is in two places: `discord-rice.theme.css`, and `lookCss()` in `discord-rice.js` for the choices a theme file can't show. A change to one usually belongs in the other.
+- Raise `@version` in both files, and `PLUGIN_VERSION` in the plugin, to the same number.
+- Sunbird's rules are not CSS in a browser: only part of CSS works, and a rule finds a part of the window by the name Discord gave it. Sunbird's [element rules](https://github.com/sunbird-tools/sunbird/blob/main/docs/element-rules.md) page says what does. A rule it can't use is left out, with a line in its log.
+- `fonts/discord-rice-icons.ttf` and `fonts/discord-rice-tiles.ttf` are built by `tools/build-icons.py`, so don't edit them.
+- The phone theme, `discord-rice-phone.theme.css`, is colours only.
+- Say which versions of Discord and Sunbird you tried it on. There is no updater there, so people get a change when they install the files again.
+
 ## Changing the installers
 
 - `install.ps1` and `install.sh` do the same thing. A change to one usually belongs in the other too.
@@ -36,7 +48,7 @@ A security problem doesn't go in an issue: see the [security policy](SECURITY.md
 
 ## What happens after a merge
 
-Whatever is on `main` reaches people's Discord within about six hours, through the updaters. So `main` has to work as it is: nothing half finished goes there.
+Whatever is on `main` reaches people's Discord within about six hours, through the updaters (not on Phoenix, where people install the files by hand). So `main` has to work as it is: nothing half finished goes there.
 
 ## Licence
 

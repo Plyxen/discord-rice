@@ -11,6 +11,7 @@ body:
         - install.sh (Linux, macOS)
         - RiceUpdater (Vencord)
         - DiscordRiceUpdater (BetterDiscord)
+        - Installing by hand on Discord Phoenix (Sunbird)
     validations:
       required: true
   - type: input
@@ -25,7 +26,7 @@ body:
     id: output
     attributes:
       label: What it printed
-      description: Everything the terminal showed. For an updater, its status line (Settings, then the plugin's settings) and any notification. Folder paths can have your user name in them; take it out if you'd rather.
+      description: Everything the terminal showed. For an updater, its status line (Settings, then the plugin's settings) and any notification. On Phoenix, what Sunbird said and which step of the README it was. Folder paths can have your user name in them; take it out if you'd rather.
       render: text
     validations:
       required: true

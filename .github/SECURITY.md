@@ -19,11 +19,12 @@ Fixes go into the newest version on `main`, which is the only one looked after. 
 - A way for a setting (a wallpaper link, a folder picture or its text, anything typed into the discord-rice window) to run code or reach data it shouldn't.
 - Anything in the theme or the plugins that sends data somewhere.
 
-Not for here: Discord's own rules about client mods, and problems in Vencord, Vesktop, BetterDiscord or Orion themselves, which belong with those projects.
+Not for here: Discord's own rules about client mods, and problems in Vencord, Vesktop, BetterDiscord, Sunbird or Orion themselves, which belong with those projects.
 
 ## What it does, so you can judge for yourself
 
 - **Updates.** When Discord starts, and every six hours after that, the updaters ask GitHub for this repo's newest commit and by default install what changed: the theme file and the plugins, the updater's own code included. Each file is fetched by that commit's id and checked against GitHub's listing. That catches a broken download, not a bad commit: there are no signed releases, so an updater that installs by itself means trusting whatever is on `main`, and with it the maintainer's GitHub account. Both updaters can be set to tell you first, or not to check at all.
 - **What it talks to.** The theme loads the Iosevka font from jsDelivr, and nothing else. The updaters talk to `api.github.com` and `raw.githubusercontent.com`, about this repo only. A wallpaper or folder picture you set by link is fetched from the site the link points at.
+- **On Discord Phoenix** the rice does not update itself. The plugin asks Sunbird for one permission, `http`, and uses it for the folder looks' pictures, which come from this repo on GitHub. Sunbird itself is somebody else's program and is not checked by this project.
 - **The installers** change what the README lists and nothing else. Before replacing a theme file they ask GitHub whether it is one of this repo's own versions, sending the file's git id and nothing of the file. For the Vencord plugins they download Vencord's source, what its build needs (from the npm registry) and Vencord's own installer, each in its newest version. On Linux, where Discord is installed for the whole system, they show the `sudo` command for that installer and run it only if you say yes.
 - **Orion** is somebody else's plugin, added only if you say yes. Nothing in it is checked by this project.
