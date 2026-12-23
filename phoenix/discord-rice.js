@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.9.7
+// @version 0.9.8
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -16,7 +16,7 @@
 // The look reaches Sunbird in one of two ways, and the plugin picks:
 //
 // 1. Through the theme file. On a Sunbird that lets a plugin set a theme file's options
-//    (phoenix.themes.params and setParam, in prerelease builds from 19 December 2026 on), the plugin applies
+//    (phoenix.themes.params and setParam, in version 0.8.7 and newer), the plugin applies
 //    discord-rice.theme.css and sets its options from the window. The wallpaper is then part of the theme
 //    file, which Sunbird's shader-background plugin reads: dim, blur and grain act at once and there is
 //    nothing to paste.
@@ -24,8 +24,9 @@
 //    the wide server list, the grip, a home logo other than Arch's, Discord's own folders, or the coloured
 //    window dots. With one of those chosen, on an older Sunbird, or without the theme file, the plugin hands
 //    Sunbird the finished look instead. shader-background does not see a look a plugin handed over; it does
-//    see Sunbird's Quick CSS. So the wallpaper is then a block of Quick CSS, which the wallpaper tab writes
-//    for you to paste once (Settings > Sunbird > Themes > Quick CSS).
+//    see Sunbird's Quick CSS. So the wallpaper is then a block of Quick CSS. Sunbird has no box for that
+//    in its settings: it is the quick_css line of themes.json, next to the themes folder. The wallpaper tab
+//    writes that line for you to put there once.
 //
 // The discord-rice window is laid out like the old rice's (its own title bar, tabs down the side, boxes,
 // sliders, a status bar) by rules that go with the look. Sunbird takes a theme file or a plugin's rules, not
@@ -43,7 +44,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.9.7";
+const PLUGIN_VERSION = "0.9.8";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -636,6 +637,14 @@ ${WALLPAPER_SHADER}`;
 }
 
 /**
+ * The same as the line of Sunbird's themes.json that holds the Quick CSS. Sunbird's settings have no box for
+ * it, so that file is the only way in, and there the block has to be one JSON string.
+ */
+function wallpaperLine() {
+  return `"quick_css": ${JSON.stringify(wallpaperCss())}`;
+}
+
+/**
  * Where the wallpaper comes from. With the look through the theme file: "file", or "over" when Quick CSS
  * holds a wallpaper block, which goes over the theme file's. With the plugin's own look, whether Quick CSS
  * holds the block: "set" with these numbers, "other" with others, or "missing".
@@ -697,7 +706,7 @@ function apply() {
   }
   // the wallpaper came from the theme file until now, and the plugin's own look has none without Quick CSS
   if (before === "file" && via === "own" && wallpaperState() === "missing") {
-    phoenix.ui.toast("discord-rice: the theme file can't show that, so the wallpaper now needs Quick CSS. see the wallpaper tab");
+    phoenix.ui.toast("discord-rice: the theme file can't show that, so the wallpaper now needs one more step. see the wallpaper tab");
   }
   const plain = options.on && sunbirdFolders();
   if (plain && !releasePlainFolders && folderUi.plainFolderIcons) {
@@ -1400,18 +1409,28 @@ function body() {
       file: "the wallpaper comes from the theme file. darken, blur and grain act at once, and there is nothing to paste.",
       over:
         "Sunbird's Quick CSS still holds a wallpaper block, and it goes over the theme file's: blur and grain stay as that block has them. " +
-        "delete the block there (Settings > Sunbird > Themes > Quick CSS) and they follow the sliders below.",
+        "quit Discord, take the quick_css line out of themes.json (one folder above the themes folder), and they follow the sliders below.",
       set: "the wallpaper block is in Sunbird's Quick CSS, with the blur and grain below.",
-      other: "Sunbird's Quick CSS holds a wallpaper block with another blur or grain, or another wallpaper. to use the ones below, copy the block and paste it over the old one.",
-      missing: "Sunbird's Quick CSS has no wallpaper block yet, so the window is plain dark. copy the block below and paste it there.",
+      other: "Sunbird's Quick CSS holds a wallpaper block with another blur or grain, or another wallpaper. to use the ones below, put a new line in place of the old one:",
+      missing: "Sunbird's Quick CSS has no wallpaper block yet, so the window is plain dark. to put it there:",
       unknown: "could not read Sunbird's Quick CSS.",
     };
     const about =
       via === "file"
         ? "Sunbird's shader-background plugin draws it as the theme file says."
-        : "Sunbird's shader-background plugin draws it from a block of Quick CSS, which only you can paste: " +
-          "Settings > Sunbird > Themes > Quick CSS. darken acts at once; blur and grain are part of the block." +
+        : "Sunbird's shader-background plugin draws it from a block in Sunbird's Quick CSS, which only you can put there. " +
+          "darken acts at once; blur and grain are part of the block." +
           (whyOwn ? ` (a block, because ${whyOwn}.)` : "");
+    // Sunbird keeps its Quick CSS in a file and has no box for it, and it writes that file while Discord runs
+    const steps =
+      state === "missing" || state === "other"
+        ? [
+            "1. press copy the wallpaper line, then quit Discord all the way, from its tray icon too.",
+            "2. open themes.json in a text editor. it is one folder above the themes folder.",
+            "3. paste the line right after the first {, or over the quick_css line if there is one. put a comma after it unless only a } follows.",
+            "4. save, and start Discord again.",
+          ]
+        : [];
     /** @type {Phoenix.PageButton[]} */
     const buttons = [
       {
@@ -1428,11 +1447,11 @@ function body() {
     ];
     if (via !== "file") {
       buttons.unshift({
-        label: "copy the wallpaper block",
+        label: "copy the wallpaper line",
         primary: state !== "set",
         onPress: () => {
-          phoenix.ui.copy(wallpaperCss());
-          phoenix.ui.toast("copied. paste it into Quick CSS in Settings > Sunbird > Themes");
+          phoenix.ui.copy(wallpaperLine());
+          phoenix.ui.toast("copied. it goes into themes.json, with Discord closed");
         },
       });
     }
@@ -1442,6 +1461,7 @@ function body() {
       state === "set" || state === "file"
         ? faint(note[state])
         : { s: { type: "notice", title: "quick css", text: note[state] }, css: row => `${row} { margin-top: 10px; }` },
+      ...steps.map(step => faint(step)),
       ...range("dim", "darken", "raise it if text gets hard to read.", DIM, value => `${Math.round(value * 100)}%`),
       ...range("blur", "blur", "blurs the wallpaper, like a see-through terminal on hyprland or niri.", BLUR, value => (value ? `${value}px` : "off")),
       ...check("grain", "film grain", "a little noise over the wallpaper."),
