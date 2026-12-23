@@ -24,7 +24,7 @@ Discord made to look like a tiling-WM Linux rice: a theme and a few small plugin
 
 You need [Vencord](https://vencord.dev) (or [Vesktop](https://github.com/Vencord/Vesktop), which has Vencord built in) or [BetterDiscord](https://betterdiscord.app). The theme works on its own; the plugins below are optional extras.
 
-**On Discord Phoenix**, the new native app, none of this section applies: it needs Sunbird and other files. Go to [Install on Phoenix](#install-on-phoenix).
+**On Discord Phoenix**, the new native app, the mod is Sunbird and the files are others, but the installer is the same. Go to [Install on Phoenix](#install-on-phoenix).
 
 **The installer.** It finds the mods you have, copies the theme into each one, and offers to set up the Vencord plugins too. With plain Discord and no mod at all, it offers to set up Vencord for you, with the plugins in it.
 
@@ -44,6 +44,7 @@ If you'd rather read a script before running it, download the repo and run `inst
 
 - **Vencord and Vesktop:** the theme file goes into the themes folder.
 - **BetterDiscord:** the theme file and the plugins, which are single files that go into its plugins folder.
+- **Sunbird, on Discord Phoenix:** its own theme file, wallpaper, fonts and plugin. See [Install on Phoenix](#install-on-phoenix).
 - **The Vencord plugins,** after asking: see [The plugins](#the-plugins). This is the only part that needs anything else installed (git and Node.js). If one is missing, the installer offers to install it and does so only if you say yes.
 
 Then turn the theme on in Discord: **Settings → Vencord → Themes** (or **Settings → Themes** under BetterDiscord) **→ discord-rice**. In BetterDiscord, also turn the plugins on under **Settings → Plugins**.
@@ -56,7 +57,8 @@ Then turn the theme on in Discord: **Settings → Vencord → Themes** (or **Set
 | `-Orion` | `--orion` | With the plugins, also add Orion without asking, or update it. See [Orion](#orion). |
 | `-VencordDir <folder>` | `--vencord-dir <folder>` | Where the Vencord source is, or where to download it to. |
 | `-NoInject` | `--no-inject` | Build Vencord with the plugins, but don't point Discord at the build. |
-| `-Uninstall` | `--uninstall` | Remove what the installer put in. Vencord and BetterDiscord themselves stay. |
+| `-Phoenix` | `--phoenix` | Only [Discord Phoenix](#install-on-phoenix), and nothing in the other mods. Doesn't ask about `shader-background`. |
+| `-Uninstall` | `--uninstall` | Remove what the installer put in. Vencord, BetterDiscord and Sunbird themselves stay. |
 
 To pass an option to the one-line form: `curl ... | bash -s -- --plugins`, or on Windows `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Plyxen/discord-rice/main/install.ps1))) -Plugins`. Running the installer again replaces what it installed and leaves everything else alone.
 
@@ -80,7 +82,7 @@ https://cdn.jsdelivr.net/gh/Plyxen/discord-rice@main/discord-rice.theme.css
 | Vencord, theme file only | Doesn't update. Use the link instead, or run the installer again | |
 | BetterDiscord | `DiscordRiceUpdater` replaces the theme file | `DiscordRiceUpdater` replaces the plugin files, and BetterDiscord reloads them on the spot |
 
-The [Phoenix version](#update-on-phoenix) has no updater; you update it by hand.
+The [Phoenix version](#update-on-phoenix) has no updater; run the installer again to update it.
 
 An install from before the updaters existed (November 2026) has neither of them: run the installer once, and it keeps itself up to date from then on.
 
@@ -309,16 +311,39 @@ The presets come in pairs, the same name as ASCII and as an icon:
 
 ## Discord Phoenix
 
-Phoenix is Discord's rebuilt app, in early access for Nitro members since December 2026. It is a native program, not a web page, so the theme, Vencord, BetterDiscord and the plugins above **do not load in it**, and `install.ps1` and `install.sh` don't touch it. It has a rice of its own, in the [`phoenix`](phoenix) folder: a plugin and a theme file for [Sunbird](https://github.com/sunbird-tools/sunbird), a third-party mod for Phoenix. If you'd rather keep the old rice, switch back to the old app in Phoenix's settings (it is per device, and you can switch again later).
+Phoenix is Discord's rebuilt app, in early access for Nitro members since December 2026. It is a native program, not a web page, so the theme, Vencord, BetterDiscord and the plugins above **do not load in it**. It has a rice of its own, in the [`phoenix`](phoenix) folder: a plugin and a theme file for [Sunbird](https://github.com/sunbird-tools/sunbird), a third-party mod for Phoenix. If you'd rather keep the old rice, switch back to the old app in Phoenix's settings (it is per device, and you can switch again later).
 
 **Before you install Sunbird, know what it is:** its launcher loads code into Discord and downloads the newest version of that code on every start, without a signature check, and like any client mod it is against Discord's terms.
 
 ### Install on Phoenix
 
-1. **Sunbird.** Install it as [its own guide](https://github.com/sunbird-tools/sunbird#install) says for your system, in version 0.8.7 or newer, and start Discord through it. Everything below is in Discord's settings, under **Sunbird**.
-2. **The wallpaper plugin.** In **Plugin Catalog**, install `shader-background`, turn it on, and allow its native code when Sunbird asks: that is the part that draws. Do this one first, because Sunbird only shows its **Themes** tab while `shader-background` or `desktop-themes` is on. If you don't want to allow native code, take `desktop-themes` instead; the window is then plain dark, without a wallpaper.
-3. **The theme's files.** [Download this repo as a ZIP](https://github.com/Plyxen/discord-rice/archive/refs/heads/main.zip) and unpack it. In Sunbird, open **Themes → Open Themes Folder**, and copy these three from the ZIP's `phoenix` folder into it: `discord-rice.theme.css`, `discord-rice-wallpaper.jpg` and the whole `fonts` folder.
-4. **The rice plugin.** In **Plugins → Install from URL**, paste:
+1. **Sunbird.** Install it as [its own guide](https://github.com/sunbird-tools/sunbird#install) says for your system, in version 0.8.7 or newer, and start Discord through it once.
+2. **The rice.** Run the same installer as for the old app.
+
+   Windows, in PowerShell:
+
+   ```powershell
+   irm https://raw.githubusercontent.com/Plyxen/discord-rice/main/install.ps1 | iex
+   ```
+
+   Linux and macOS:
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/Plyxen/discord-rice/main/install.sh | bash
+   ```
+
+   It finds Sunbird's folder and puts the theme, the wallpaper, the fonts and the rice plugin into it. If `shader-background` is missing, Sunbird's own plugin that draws the wallpaper, it offers to download that from [Sunbird's plugin registry](https://plugins.sunbird.tools) and checks it against the checksum listed there. If you have Vencord or BetterDiscord too, they get their theme as always; `-Phoenix` (`--phoenix`) leaves them out.
+3. **Restart Discord.** Quit it all the way, from its tray icon too, and start it through Sunbird. When Sunbird asks whether `shader-background` may run native code, that is the part that draws the wallpaper. Say no if you'd rather not; the window is then plain dark.
+
+The look is on at once, and a discord-rice button sits in the channel header. It opens the discord-rice window (about, look, wallpaper, hide, servers), where every switch acts at once. With the choices it starts with, the wallpaper comes with the theme file and there is nothing left to do. A few choices the theme file has no option for need one more step for the wallpaper: see [Theme file or plugin](#theme-file-or-plugin).
+
+### Install on Phoenix by hand
+
+The installer does nothing you can't do yourself. After installing Sunbird, in Discord's settings under **Sunbird**:
+
+1. **The wallpaper plugin.** In **Plugin Catalog**, install `shader-background`, turn it on, and allow its native code when Sunbird asks: that is the part that draws. Do this one first, because Sunbird only shows its **Themes** tab while `shader-background` or `desktop-themes` is on. If you don't want to allow native code, take `desktop-themes` instead; the window is then plain dark, without a wallpaper.
+2. **The theme's files.** [Download this repo as a ZIP](https://github.com/Plyxen/discord-rice/archive/refs/heads/main.zip) and unpack it. In Sunbird, open **Themes → Open Themes Folder**, and copy these three from the ZIP's `phoenix` folder into it: `discord-rice.theme.css`, `discord-rice-wallpaper.jpg` and the whole `fonts` folder.
+3. **The rice plugin.** In **Plugins → Install from URL**, paste:
 
    ```
    https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/discord-rice.js
@@ -326,24 +351,25 @@ Phoenix is Discord's rebuilt app, in early access for Nitro members since Decemb
 
    Or pick `discord-rice.js` from the unpacked folder with **Install from File**.
 
-The look is on at once, and a discord-rice button sits in the channel header. It opens the discord-rice window (about, look, wallpaper, hide, servers), where every switch acts at once. With the choices it starts with, the wallpaper comes with the theme file and there is nothing left to do. A few choices the theme file has no option for need one more step for the wallpaper: see [Theme file or plugin](#theme-file-or-plugin).
-
-**The theme without the plugin:** leave out step 4 and turn on **discord-rice** in the Themes tab. Its options are behind the cog there.
+**The theme without the plugin:** leave out step 3 (or run the installer with `-ThemeOnly` / `--theme-only`) and turn on **discord-rice** in the Themes tab. Its options are behind the cog there.
 
 ### Update on Phoenix
 
-**The Phoenix rice doesn't update itself**: a Sunbird plugin can't write files, which an updater needs. The about tab of the discord-rice window shows the version you have, and the first lines of [`discord-rice.js`](phoenix/discord-rice.js) the newest one. To get it, do both of these, since the plugin and the theme file belong together:
+**The Phoenix rice doesn't update itself**: a Sunbird plugin can't write files, which an updater needs. Run the installer again and restart Discord. It replaces the theme and the plugin and keeps your choices, your own wallpaper, and, as `.bak`, a theme or plugin file you edited. The about tab of the discord-rice window shows the version you have, and the first lines of [`discord-rice.js`](phoenix/discord-rice.js) the newest one.
 
-- **Plugins → Install from URL**, with the link from step 4. It replaces the plugin and keeps your choices.
-- **Themes → Install from URL**, with this link. It replaces the theme file:
+By hand: **Plugins → Install from URL** with the plugin's link from above, and **Themes → Install from URL** with this one. Do both, since the two belong together.
 
-  ```
-  https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/discord-rice.theme.css
-  ```
+```
+https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/discord-rice.theme.css
+```
 
-The fonts and the wallpaper rarely change. If icons or folder tiles look wrong after an update, copy the `fonts` folder again. Sunbird updates itself when it starts, and updates for the plugins from its catalog are in its settings.
+Sunbird updates itself when it starts, and updates for `shader-background` and the other plugins from its catalog are in its settings.
 
 ### Remove it from Phoenix
+
+Run the installer with `-Uninstall -Phoenix` (`--uninstall --phoenix`), or without `-Phoenix` to remove the rice from every mod. It leaves Sunbird itself, `shader-background` and a wallpaper of your own. Then restart Discord.
+
+By hand:
 
 1. In **Plugins**, uninstall `discord-rice`.
 2. In **Themes**, delete **discord-rice**. If you put the wallpaper block in Quick CSS, [take it out again](#theme-file-or-plugin). In the themes folder, delete `discord-rice-wallpaper.jpg` and the `fonts` folder (if another theme put fonts there too, only the files that came from here).
@@ -353,7 +379,7 @@ Removing Sunbird itself is in [its guide](https://github.com/sunbird-tools/sunbi
 
 ### If something is off on Phoenix
 
-- **There is no Themes tab:** `shader-background` (or `desktop-themes`) is not on. See step 2.
+- **There is no Themes tab:** `shader-background` (or `desktop-themes`) is not on. Install it from Sunbird's **Plugin Catalog**, or run the installer again.
 - **No wallpaper, only dark grey:** `shader-background` is off, its native code was not allowed, or the picture is not in the themes folder. If all three are fine, the discord-rice window's wallpaper tab says whether one of your choices needs [the wallpaper block](#theme-file-or-plugin).
 - **Another font, or empty spots where the home logo and the folder icons should be:** the `fonts` folder is not next to the theme file in the themes folder.
 - **The colours are there but the layout is not:** Sunbird is too old, or a Discord update got ahead of it. Restart Discord through Sunbird, which fetches its newest version.
@@ -427,6 +453,7 @@ Use this file on a phone and not `discord-rice.theme.css`: the desktop file's su
 - The **notification bell**, **video call**, **sticker button** and **gift button** switches, and the hiding of the greyed-out DM profile button, find those buttons by their English labels, so they do nothing when Discord is set to another language. Everything else works in any language.
 - The theme is made for Discord's dark mode on desktop.
 - The BetterDiscord side (the theme's rules for its interface, and the four plugins) is written from BetterDiscord's and Discord's source and tested on a stand-in page, not inside a running BetterDiscord. If something is off there, please open an issue.
+- The installers' Phoenix part is only tested with made-up folders and a stand-in for Sunbird's registry, on Windows, for all three systems.
 - The installers are tested on Windows. `install.sh` has run for real on one Linux PC with a Flatpak Discord; its `sudo` step and macOS are only tested with fake folders. If it goes wrong for you, [say what it printed](https://github.com/Plyxen/discord-rice/issues/new/choose).
 - In BetterDiscord the inbox button is hidden from the outside instead of never being drawn, and the folder looks find a folder by an id Discord puts on it. Both can stop working after a Discord update until this repo catches up; the rest of the plugins keeps working.
 - The ASCII wallpaper needs a picture the page is allowed to read: the default one and imgur links work; some sites don't allow it.

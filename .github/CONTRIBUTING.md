@@ -38,7 +38,7 @@ Discord's native app has its own files, in `phoenix/`, for [Sunbird](https://git
 - Sunbird's rules are not CSS in a browser: only part of CSS works, and a rule finds a part of the window by the name Discord gave it. Sunbird's [element rules](https://github.com/sunbird-tools/sunbird/blob/main/docs/element-rules.md) page says what does. A rule it can't use is left out, with a line in its log.
 - `fonts/discord-rice-icons.ttf` and `fonts/discord-rice-tiles.ttf` are built by `tools/build-icons.py`, so don't edit them.
 - The phone theme, `discord-rice-phone.theme.css`, is colours only.
-- Say which versions of Discord and Sunbird you tried it on. There is no updater there, so people get a change when they install the files again.
+- Say which versions of Discord and Sunbird you tried it on. There is no updater there, so people get a change when they run the installer again.
 
 ## Changing the installers
 
@@ -48,7 +48,7 @@ Discord's native app has its own files, in `phoenix/`, for [Sunbird](https://git
 
 ## What happens after a merge
 
-Whatever is on `main` reaches people's Discord within about six hours, through the updaters (not on Phoenix, where people install the files by hand). So `main` has to work as it is: nothing half finished goes there.
+Whatever is on `main` reaches people's Discord within about six hours, through the updaters (not on Phoenix, where people run the installer again). So `main` has to work as it is: nothing half finished goes there.
 
 ## Licence
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Installs discord-rice on Linux and macOS: the theme and the plugins, for Vencord, Vesktop and
-# BetterDiscord. Run it from a copy of the repo, or straight from GitHub:
+# Installs discord-rice on Linux and macOS: the theme and the plugins, for Vencord, Vesktop,
+# BetterDiscord and, on Discord Phoenix, Sunbird. Run it from a copy of the repo, or straight from GitHub:
 #
 #   curl -fsSL https://raw.githubusercontent.com/Plyxen/discord-rice/main/install.sh | bash
 #   curl -fsSL https://raw.githubusercontent.com/Plyxen/discord-rice/main/install.sh | bash -s -- --plugins
@@ -15,6 +15,11 @@
 #      and Node.js. If one is missing, the script offers to install it with your package manager (brew,
 #      apt, dnf or pacman), shows the command first, and runs it only if you say yes.
 #      With the plugins it also asks about Orion, which is somebody else's plugin (see --help).
+#   4. Discord Phoenix, if Sunbird is there (it comes before step 3): copies the Phoenix theme with its
+#      wallpaper and fonts, and the rice plugin, into Sunbird's folder. The wallpaper is drawn by Sunbird's
+#      own shader-background plugin; if that is missing, it offers to download it from Sunbird's plugin
+#      registry, checked against the checksum listed there. Sunbird itself asks you before that plugin may
+#      run. This script does not install Sunbird.
 #
 # With plain Discord and no mod at all, it offers step 3 straight away: that brings Vencord too. Where
 # Discord came from a package (pacman, apt, dnf) or is a Flatpak for the whole system, only an
@@ -33,12 +38,17 @@ BD_UPDATER="DiscordRiceUpdater.plugin.js" # the one BetterDiscord plugin that al
 VENCORD_REPO="https://github.com/Vendicated/Vencord"
 ORION_REPO="https://github.com/nyxxbit/discord-quest-completer"
 ORION_FOLDER="discord-quest-completer" # the folder name Orion's own guide uses
+PHOENIX_PLUGIN="discord-rice.js"
+PHOENIX_WALLPAPER="discord-rice-wallpaper.jpg"
+SHADER_PLUGIN="shader-background" # Sunbird's own plugin that draws a theme's wallpaper
+SUNBIRD_REGISTRY="https://plugins.sunbird.tools"
 
 theme_only=0
 want_plugins=0
 want_orion=0
 install_tools=0
 no_inject=0
+phoenix_only=0
 uninstall=0
 vencord_dir=""
 tmp=""
@@ -47,11 +57,11 @@ built_dir="" # the Vencord folder, once the plugins are in and built
 not_loaded=0 # 1 when that build is ready but Discord could not be pointed at it
 flatpak_target=0 # 1 when the build is for a Flatpak Discord: that one can't update the plugins by itself
 plain_target=0 # 1 when the build is for a Discord that is not a Flatpak
-theme_id="" # the id git gives the new theme file
 no_mod_at_start=0 # 1 when there was no Vencord, Vesktop or BetterDiscord before this run
 orion_state="" # "added" or "updated" when this run brought Orion in, "present" when it was there already
 orion_dir=""
 orion_before="" # the commit Orion was at before this run updated it
+no_shader=0 # 1 when a Sunbird is left without shader-background
 
 usage() {
     cat <<'EOF'
@@ -70,7 +80,10 @@ Usage: install.sh [options]
   --vencord-dir DIR   where the Vencord source is, or where to download it to
                       (default: the build that is already in use, otherwise ~/Vencord)
   --no-inject         build Vencord with the plugins, but don't point Discord at the build
-  --uninstall         remove what this script installed; Vencord and BetterDiscord themselves stay
+  --phoenix           only Discord Phoenix (through Sunbird) and nothing else, without asking about
+                      its shader-background plugin. With --uninstall, removes only what is there
+  --uninstall         remove what this script installed; Vencord, BetterDiscord, Sunbird and its
+                      shader-background plugin stay
   -h, --help          this text
 EOF
 }
@@ -90,6 +103,7 @@ while [ $# -gt 0 ]; do
         --orion) want_orion=1 ;;
         --install-tools) install_tools=1 ;;
         --no-inject) no_inject=1 ;;
+        --phoenix) phoenix_only=1 ;;
         --uninstall) uninstall=1 ;;
         --vencord-dir)
             shift
@@ -442,16 +456,16 @@ repo_version() {
     esac
 }
 
-# A theme file that is about to be replaced and is not one of the repo's own versions was changed by
-# hand, so it is kept next to the new one as .bak. When GitHub can't say, it is kept to be safe.
+# A file that is about to be replaced and is not one of the repo's own versions was changed by hand, so it
+# is kept next to the new one as .bak. When GitHub can't say, it is kept to be safe.
 asked_id=""
 asked_answer=""
-backup_edited_theme() { # the file that is there, the new file's id, the mod's name
+backup_edited() { # the file that is there, the new file, the mod's name, what the file is
     local id
     [ -f "$1" ] || return 0
-    if cmp -s "$1" "$src/$THEME_FILE"; then return 0; fi
+    if cmp -s "$1" "$2"; then return 0; fi
     id="$(git_id "$1")"
-    if [ -n "$id" ] && [ "$id" = "$2" ]; then return 0; fi
+    if [ -n "$id" ] && [ "$id" = "$(git_id "$2")" ]; then return 0; fi
     if [ -z "$id" ] || [ "$id" != "$asked_id" ]; then
         asked_id="$id"
         asked_answer="$(repo_version "$id")"
@@ -459,19 +473,18 @@ backup_edited_theme() { # the file that is there, the new file's id, the mod's n
     if [ "$asked_answer" = yes ]; then return 0; fi
     cp "$1" "$1.bak"
     if [ "$asked_answer" = no ]; then
-        warn "$3: the theme file here was edited. Your version is kept next to the new one as $THEME_FILE.bak."
+        warn "$3: the $4 here was edited. Your version is kept next to the new one as $(basename "$1").bak."
         info "  Changes made in the discord-rice window, QuickCSS or Custom CSS are not in that file and stay as they are."
     else
-        info "$3: GitHub couldn't say whether the theme file here was edited, so it is kept as $THEME_FILE.bak."
+        info "$3: GitHub couldn't say whether the $4 here was edited, so it is kept as $(basename "$1").bak."
     fi
 }
 
 # Puts the theme into one mod's themes folder, and BetterDiscord's plugins into its plugins folder.
 put_theme() { # the mod's folder, the mod's name
     local themes="$1/themes" plugins plugin
-    if [ -z "$theme_id" ]; then theme_id="$(git_id "$src/$THEME_FILE")"; fi
     mkdir -p "$themes"
-    backup_edited_theme "$themes/$THEME_FILE" "$theme_id" "$2"
+    backup_edited "$themes/$THEME_FILE" "$src/$THEME_FILE" "$2" "theme file"
     cp "$src/$THEME_FILE" "$themes/"
     info "$2: $themes"
     if [ "$2" = "BetterDiscord" ]; then
@@ -789,9 +802,151 @@ install_plugins() {
     built_dir="$dir"
 }
 
+# Sunbird's folder, next to the data of the Phoenix it runs in. Prints nothing if there is none.
+sunbird_home() {
+    local dir
+    if [ -n "${PHOENIX_HOME:-}" ]; then
+        dir="$PHOENIX_HOME"
+    elif [ -n "${LIBDISCORD_DATA_DIR:-}" ]; then
+        dir="$LIBDISCORD_DATA_DIR/sunbird"
+    elif [ "$(uname -s)" = Darwin ]; then
+        dir="$HOME/Library/Application Support/libdiscord/sunbird"
+    else
+        dir="${XDG_DATA_HOME:-$HOME/.local/share}/discord-phoenix/sunbird"
+    fi
+    if [ -d "$dir" ]; then printf '%s\n' "$dir"; fi
+}
+
+sha256_of() {
+    if have sha256sum; then sha256sum <"$1" | cut -d ' ' -f 1; elif have shasum; then shasum -a 256 <"$1" | cut -d ' ' -f 1; fi
+}
+
+# This computer the way Sunbird's registry names it.
+sunbird_platform() {
+    local system cpu
+    case "$(uname -s)" in Darwin) system="macos" ;; *) system="linux" ;; esac
+    case "$(uname -m)" in
+        arm64 | aarch64) if [ "$system" = macos ]; then cpu="arm64"; else cpu="aarch64"; fi ;;
+        *) cpu="x86_64" ;;
+    esac
+    printf '%s-%s\n' "$system" "$cpu"
+}
+
+# Downloads the newest shader-background from Sunbird's plugin registry, the way Sunbird's catalog does: the
+# registry lists a checksum for each version, and a file that doesn't match it is not kept. The registry's
+# list is one JSON object per version; split at each { it is one line per version, so it needs no jq.
+get_shader_plugin() { # the file to write
+    local platform newest version sum
+    platform="$(sunbird_platform)"
+    have curl || { warn "curl is needed to download $SHADER_PLUGIN."; return 1; }
+    newest="$({ curl -fsSL -m 30 "$SUNBIRD_REGISTRY/index.json" || true; } | tr -d '\r\n' | tr '{' '\n' |
+        { grep "\"name\": *\"$SHADER_PLUGIN\"" || true; } | { grep "\"$platform\"" || true; } |
+        sed -n 's/.*"version": *"\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*"sha256": *"\([0-9a-fA-F]*\)".*/\1 \2/p' |
+        sort -t . -k 1,1n -k 2,2n -k 3,3n | tail -n 1)"
+    version="${newest%% *}"
+    sum="$(printf '%s' "${newest#* }" | tr 'A-F' 'a-f')"
+    if [ -z "$version" ] || [ "${#sum}" -ne 64 ]; then
+        warn "$SHADER_PLUGIN for $platform was not found at $SUNBIRD_REGISTRY."
+        return 1
+    fi
+    if ! curl -fsSL -m 60 -o "$1.download" "$SUNBIRD_REGISTRY/$SHADER_PLUGIN/$version/plugin.wasm"; then
+        rm -f "$1.download"
+        warn "$SHADER_PLUGIN could not be downloaded from $SUNBIRD_REGISTRY."
+        return 1
+    fi
+    if [ "$(sha256_of "$1.download")" != "$sum" ]; then
+        rm -f "$1.download"
+        warn "$SHADER_PLUGIN: the download does not match the checksum listed at $SUNBIRD_REGISTRY, so it was not kept."
+        return 1
+    fi
+    mv -f "$1.download" "$1"
+    info "plugin: $SHADER_PLUGIN $version, from $SUNBIRD_REGISTRY"
+}
+
+install_phoenix() { # Sunbird's folder
+    local themes="$1/themes" plugins="$1/plugins" from="$src/phoenix" font wanted
+    step "Discord Phoenix (Sunbird)"
+    mkdir -p "$themes/fonts" "$plugins"
+
+    # the fonts and the picture first: Sunbird rereads the theme file as soon as it changes
+    for font in "$from"/fonts/*.ttf; do
+        if ! cmp -s "$font" "$themes/fonts/$(basename "$font")"; then cp "$font" "$themes/fonts/"; fi
+    done
+    if [ ! -f "$themes/$PHOENIX_WALLPAPER" ]; then
+        cp "$from/$PHOENIX_WALLPAPER" "$themes/"
+    elif ! cmp -s "$from/$PHOENIX_WALLPAPER" "$themes/$PHOENIX_WALLPAPER"; then
+        info "Sunbird: $PHOENIX_WALLPAPER is a picture of your own and stays."
+    fi
+    backup_edited "$themes/$THEME_FILE" "$from/$THEME_FILE" "Sunbird" "theme file"
+    cp "$from/$THEME_FILE" "$themes/"
+    info "Sunbird: $themes"
+
+    if [ "$theme_only" = 0 ]; then
+        backup_edited "$plugins/$PHOENIX_PLUGIN" "$from/$PHOENIX_PLUGIN" "Sunbird" "plugin"
+        cp "$from/$PHOENIX_PLUGIN" "$plugins/"
+        info "Sunbird: plugin discord-rice"
+    fi
+
+    # Sunbird keeps the one that is there up to date itself
+    if [ -f "$plugins/$SHADER_PLUGIN.wasm" ]; then return 0; fi
+    no_shader=1
+    if [ "$theme_only" = 1 ]; then return 0; fi
+    wanted="$phoenix_only"
+    if [ "$wanted" = 0 ]; then
+        info "The wallpaper is drawn by $SHADER_PLUGIN, a plugin of Sunbird's own, which isn't there yet."
+        info "It runs native code in Discord; Sunbird asks you about that itself when Discord starts."
+        if ask_yes "  Download it from Sunbird's plugin registry?"; then wanted=1; fi
+    fi
+    if [ "$wanted" = 1 ] && get_shader_plugin "$plugins/$SHADER_PLUGIN.wasm"; then no_shader=0; fi
+    return 0
+}
+
+phoenix_help() {
+    info "Discord Phoenix: quit Discord completely and start it through Sunbird."
+    if [ "$theme_only" = 1 ]; then
+        info "Then turn on discord-rice under Settings > Sunbird > Themes."
+    else
+        info "The look is on by itself; the discord-rice button in the channel header opens the settings."
+    fi
+    if [ "$no_shader" = 1 ]; then
+        info "For the wallpaper, install $SHADER_PLUGIN under Settings > Sunbird > Plugin Catalog. Without it (or"
+        info "desktop-themes) Sunbird shows no Themes tab, and the window is plain dark."
+    else
+        info "If Sunbird asks whether $SHADER_PLUGIN may run native code, that is what draws the wallpaper."
+    fi
+    info "Nothing updates the Phoenix version by itself: run this installer again for a newer one."
+}
+
+uninstall_phoenix() { # Sunbird's folder
+    local file font
+    local files=("themes/$THEME_FILE" "themes/$THEME_FILE.bak" "plugins/$PHOENIX_PLUGIN" "plugins/$PHOENIX_PLUGIN.bak" "storage/discord-rice.json")
+    for font in "$src"/phoenix/fonts/*.ttf; do files+=("themes/fonts/$(basename "$font")"); done
+    if cmp -s "$src/phoenix/$PHOENIX_WALLPAPER" "$1/themes/$PHOENIX_WALLPAPER"; then
+        files+=("themes/$PHOENIX_WALLPAPER")
+    elif [ -f "$1/themes/$PHOENIX_WALLPAPER" ]; then
+        info "$1/themes/$PHOENIX_WALLPAPER is a picture of your own and stays."
+    fi
+    for file in "${files[@]}"; do
+        if [ -f "$1/$file" ]; then
+            rm -f "$1/$file"
+            info "removed $1/$file"
+        fi
+    done
+    rmdir "$1/themes/fonts" 2>/dev/null || true
+    if [ -f "$1/plugins/$SHADER_PLUGIN.wasm" ]; then
+        info "$SHADER_PLUGIN is Sunbird's own plugin and stays. Uninstall it in Sunbird's Plugins tab if you don't need it."
+    fi
+    if grep -q '@name discord-rice wallpaper' "$1/themes.json" 2>/dev/null; then
+        info "The wallpaper block is still in $1/themes.json. With Discord closed, delete its quick_css line."
+    fi
+    info "Restart Discord to finish."
+}
+
 uninstall_all() {
     local i dir file plugin name removed=0
     step "Removing discord-rice"
+    if [ -n "$sunbird" ]; then uninstall_phoenix "$sunbird"; fi
+    if [ "$phoenix_only" = 1 ]; then return 0; fi
     for i in "${!mod_names[@]}"; do
         dir="${mod_dirs[$i]}"
         for file in "$dir/themes/$THEME_FILE" "$dir/themes/$THEME_FILE.bak" "$dir/discord-rice-updater.json"; do
@@ -837,9 +992,24 @@ uninstall_all() {
 printf '\033[1mdiscord-rice installer\033[0m\n'
 get_source
 find_mods
+sunbird="$(sunbird_home)"
 
 if [ "$uninstall" = 1 ]; then
     uninstall_all
+    exit 0
+fi
+
+if [ -n "$sunbird" ]; then install_phoenix "$sunbird"; fi
+if [ "$phoenix_only" = 1 ] && [ -z "$sunbird" ]; then
+    warn "Found no Sunbird on this computer, so nothing was installed."
+    info "Install it first (https://github.com/sunbird-tools/sunbird#install), start Discord through it once,"
+    info "and run this again."
+    exit 0
+fi
+if [ "$phoenix_only" = 1 ] || { [ -n "$sunbird" ] && [ "${#mod_names[@]}" -eq 0 ] && [ "$want_plugins" = 0 ]; }; then
+    # Phoenix only: no reason to bring up Vencord, which doesn't load in it
+    step "Done"
+    phoenix_help
     exit 0
 fi
 
@@ -855,6 +1025,7 @@ if [ "${#mod_names[@]}" -eq 0 ] && [ "$want_plugins" = 0 ]; then
     info "To set up Vencord with the theme and the plugins without being asked anything, run:"
     info "  curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | bash -s -- --plugins --install-tools"
     info "Or install a mod yourself first (https://vencord.dev or https://betterdiscord.app) and run this again."
+    info "For Discord Phoenix that mod is Sunbird: https://github.com/sunbird-tools/sunbird#install"
     exit 0
 fi
 if [ "${#mod_names[@]}" -eq 0 ]; then
@@ -924,3 +1095,4 @@ if [ "$for_bd" = 1 ]; then
     info "BetterDiscord: turn on discord-rice under Settings > Themes, and the plugins under Settings >"
     info "Plugins. DiscordRiceUpdater is the one that keeps the theme and the others up to date."
 fi
+if [ -n "$sunbird" ]; then phoenix_help; fi

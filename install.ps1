@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Installs discord-rice on Windows: the theme and the plugins, for Vencord, Vesktop and BetterDiscord.
+    Installs discord-rice on Windows: the theme and the plugins, for Vencord, Vesktop, BetterDiscord and,
+    on Discord Phoenix, Sunbird.
 
 .DESCRIPTION
     Run it from a copy of the repo, or straight from GitHub:
@@ -17,6 +18,11 @@
          That needs Git and Node.js. If one is missing, the script offers to install it with winget, the
          installer that comes with Windows, and does so only if you say yes.
          With the plugins it also asks about Orion, which is somebody else's plugin (see -Orion).
+      4. Discord Phoenix, if Sunbird is there (it comes before step 3): copies the Phoenix theme with its
+         wallpaper and fonts, and the rice plugin, into Sunbird's folders. The wallpaper is drawn by
+         Sunbird's own shader-background plugin; if that is missing, it offers to download it from
+         Sunbird's plugin registry, checked against the checksum listed there. Sunbird itself asks you
+         before that plugin may run. This script does not install Sunbird.
 
     Run it again whenever you like: it replaces what it installed and leaves everything else alone. A
     theme file you edited yourself is kept next to the new one as .bak.
@@ -44,9 +50,14 @@
 .PARAMETER NoInject
     Build Vencord with the plugins, but don't point Discord at the build.
 
+.PARAMETER Phoenix
+    Only Discord Phoenix: step 4 and nothing else, without asking about shader-background. With -Uninstall,
+    removes only what is in Sunbird's folders.
+
 .PARAMETER Uninstall
-    Remove what this script installed: the theme files, the BetterDiscord plugins, and the Vencord plugin
-    folders (Vencord is rebuilt without them). Vencord and BetterDiscord themselves stay.
+    Remove what this script installed: the theme files, the BetterDiscord plugins, the files in Sunbird's
+    folders, and the Vencord plugin folders (Vencord is rebuilt without them). Vencord, BetterDiscord,
+    Sunbird and its shader-background plugin stay.
 
 .EXAMPLE
     .\install.ps1 -Plugins
@@ -62,6 +73,7 @@ param(
     [switch]$Orion,
     [string]$VencordDir,
     [switch]$NoInject,
+    [switch]$Phoenix,
     [switch]$Uninstall
 )
 
@@ -79,6 +91,10 @@ $OrionFolder = 'discord-quest-completer' # the folder name Orion's own guide use
 $OrionState = $null # 'added' or 'updated' when this run brought Orion in, 'present' when it was there already
 $OrionDir = $null
 $OrionBefore = $null # the commit Orion was at before this run updated it
+$PhoenixPlugin = 'discord-rice.js'
+$PhoenixWallpaper = 'discord-rice-wallpaper.jpg'
+$ShaderPlugin = 'shader-background' # Sunbird's own plugin that draws a theme's wallpaper
+$SunbirdRegistry = 'https://plugins.sunbird.tools'
 
 function Step([string]$Text) { Write-Host "`n> $Text" -ForegroundColor Cyan }
 function Info([string]$Text) { Write-Host "  $Text" }
@@ -263,21 +279,22 @@ function Test-RepoVersion([string]$Id) {
     }
 }
 
-# A theme file that is about to be replaced and is not one of the repo's own versions was changed by
-# hand, so it is kept next to the new one as .bak. When GitHub can't say, it is kept to be safe.
+# A file that is about to be replaced and is not one of the repo's own versions was changed by hand, so it
+# is kept next to the new one as .bak. When GitHub can't say, it is kept to be safe.
 $AskedIds = @{}
-function Backup-EditedTheme([string]$File, [string]$NewId, [string]$ModName) {
+function Backup-Edited([string]$File, [string]$NewId, [string]$ModName, [string]$What = 'theme file') {
     if (-not (Test-Path $File)) { return }
     $id = Get-GitId $File
     if ($id -eq $NewId) { return }
     if (-not $AskedIds.ContainsKey($id)) { $AskedIds[$id] = Test-RepoVersion $id }
     if ($AskedIds[$id] -eq 'yes') { return }
     Copy-Item -Path $File -Destination "$File.bak" -Force
+    $kept = "$(Split-Path $File -Leaf).bak"
     if ($AskedIds[$id] -eq 'no') {
-        Warn "$($ModName): the theme file here was edited. Your version is kept next to the new one as $ThemeFile.bak."
+        Warn "$($ModName): the $What here was edited. Your version is kept next to the new one as $kept."
         Info '  Changes made in the discord-rice window, QuickCSS or Custom CSS are not in that file and stay as they are.'
     } else {
-        Info "$($ModName): GitHub couldn't say whether the theme file here was edited, so it is kept as $ThemeFile.bak."
+        Info "$($ModName): GitHub couldn't say whether the $What here was edited, so it is kept as $kept."
     }
 }
 
@@ -287,7 +304,7 @@ function Install-Theme([string]$Source, $Mods) {
     foreach ($mod in $Mods) {
         $themes = Join-Path $mod.Dir 'themes'
         New-Item -ItemType Directory -Force -Path $themes | Out-Null
-        Backup-EditedTheme (Join-Path $themes $ThemeFile) $newId $mod.Name
+        Backup-Edited (Join-Path $themes $ThemeFile) $newId $mod.Name
         Copy-Item -Path (Join-Path $Source $ThemeFile) -Destination $themes -Force
         Info "$($mod.Name): $themes"
         if ($mod.Name -eq 'BetterDiscord') {
@@ -299,6 +316,148 @@ function Install-Theme([string]$Source, $Mods) {
                 Info "$($mod.Name): plugin $($plugin.BaseName -replace '\.plugin$', '')"
             }
         }
+    }
+}
+
+# Sunbird's folders. It keeps one next to the data of each Phoenix it runs in: the early access app's, and
+# those of Discord's own installs, whose newer builds keep their data in <name>-PhoenixData.
+function Get-SunbirdHomes {
+    $dirs = @()
+    if ($env:PHOENIX_HOME) { $dirs += $env:PHOENIX_HOME }
+    $dirs += Join-Path $env:LOCALAPPDATA 'DiscordPhoenix\sunbird'
+    foreach ($branch in @('Discord', 'DiscordPTB', 'DiscordCanary', 'DiscordDevelopment')) {
+        $moved = Join-Path $env:LOCALAPPDATA "$branch-PhoenixData"
+        if (Test-Path $moved) { $dirs += Join-Path $moved 'sunbird' } else { $dirs += Join-Path $env:LOCALAPPDATA "$branch\phoenix\sunbird" }
+    }
+    $dirs | Where-Object { Test-Path $_ -PathType Container } | Select-Object -Unique
+}
+
+# Copies a file unless the same one is there already: Discord keeps the fonts it uses open.
+function Copy-IfNew([string]$From, [string]$To) {
+    if ((Test-Path $To) -and (Get-FileHash $From).Hash -eq (Get-FileHash $To).Hash) { return }
+    try {
+        Copy-Item -Path $From -Destination $To -Force
+    } catch {
+        Warn "Couldn't replace $(Split-Path $To -Leaf). Quit Discord (from the icon next to the clock too) and run this again."
+    }
+}
+
+# Downloads the newest shader-background from Sunbird's plugin registry into $To, the way Sunbird's catalog
+# does: the registry lists a checksum for each version, and a file that doesn't match it is not kept.
+function Get-ShaderPlugin([string]$To) {
+    $temp = "$To.download"
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $index = Invoke-RestMethod -UseBasicParsing -TimeoutSec 30 -Uri "$SunbirdRegistry/index.json"
+        $newest = $index.plugins |
+            Where-Object { $_.name -eq $ShaderPlugin -and $_.format -eq 'wasm' -and $_.platform -contains 'windows-x86_64' -and $_.version -match '^\d+\.\d+\.\d+$' -and $_.sha256 -match '^[0-9a-fA-F]{64}$' } |
+            Sort-Object { [version]$_.version } | Select-Object -Last 1
+        if (-not $newest) { throw 'it is not listed there' }
+        Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 -Uri "$SunbirdRegistry/$ShaderPlugin/$($newest.version)/plugin.wasm" -OutFile $temp
+        if ((Get-FileHash $temp -Algorithm SHA256).Hash -ne $newest.sha256) { throw 'the download does not match the checksum listed there' }
+        Move-Item $temp $To -Force
+        Info "plugin: $ShaderPlugin $($newest.version), from $SunbirdRegistry"
+        return $true
+    } catch {
+        Remove-Item $temp -Force -ErrorAction SilentlyContinue
+        Warn "$ShaderPlugin could not be downloaded from $SunbirdRegistry ($($_.Exception.Message))."
+        return $false
+    }
+}
+
+# Sets $NoShader when a Sunbird is left without shader-background.
+function Install-Phoenix([string]$Source, $Homes) {
+    $script:NoShader = $false
+    Step 'Discord Phoenix (Sunbird)'
+    $from = Join-Path $Source 'phoenix'
+    $wanted = $null
+    foreach ($sunbird in $Homes) {
+        $themes = Join-Path $sunbird 'themes'
+        $plugins = Join-Path $sunbird 'plugins'
+        New-Item -ItemType Directory -Force -Path (Join-Path $themes 'fonts'), $plugins | Out-Null
+
+        # the fonts and the picture first: Sunbird rereads the theme file as soon as it changes
+        foreach ($font in Get-ChildItem (Join-Path $from 'fonts') -Filter '*.ttf') {
+            Copy-IfNew $font.FullName (Join-Path $themes "fonts\$($font.Name)")
+        }
+        $wallpaper = Join-Path $themes $PhoenixWallpaper
+        if (-not (Test-Path $wallpaper)) {
+            Copy-Item -Path (Join-Path $from $PhoenixWallpaper) -Destination $wallpaper
+        } elseif ((Get-FileHash $wallpaper).Hash -ne (Get-FileHash (Join-Path $from $PhoenixWallpaper)).Hash) {
+            Info "Sunbird: $PhoenixWallpaper is a picture of your own and stays."
+        }
+        $theme = Join-Path $from $ThemeFile
+        Backup-Edited (Join-Path $themes $ThemeFile) (Get-GitId $theme) 'Sunbird'
+        Copy-Item -Path $theme -Destination $themes -Force
+        Info "Sunbird: $themes"
+        if ($ThemeOnly) {
+            if (-not (Test-Path (Join-Path $plugins "$ShaderPlugin.wasm"))) { $script:NoShader = $true }
+            continue
+        }
+
+        $plugin = Join-Path $from $PhoenixPlugin
+        Backup-Edited (Join-Path $plugins $PhoenixPlugin) (Get-GitId $plugin) 'Sunbird' 'plugin'
+        Copy-Item -Path $plugin -Destination $plugins -Force
+        Info 'Sunbird: plugin discord-rice'
+
+        $shader = Join-Path $plugins "$ShaderPlugin.wasm"
+        if (Test-Path $shader) { continue } # Sunbird keeps it up to date itself
+        if ($null -eq $wanted) {
+            $wanted = [bool]$Phoenix
+            if (-not $wanted) {
+                Info "The wallpaper is drawn by $ShaderPlugin, a plugin of Sunbird's own, which isn't there yet."
+                Info "It runs native code in Discord; Sunbird asks you about that itself when Discord starts."
+                $wanted = Ask '  Download it from Sunbird''s plugin registry?' $true
+            }
+        }
+        if (-not $wanted -or -not (Get-ShaderPlugin $shader)) { $script:NoShader = $true }
+    }
+}
+
+function Show-PhoenixHelp {
+    Info 'Discord Phoenix: quit Discord (from the icon next to the clock too) and start it through Sunbird.'
+    if ($ThemeOnly) {
+        Info 'Then turn on discord-rice under Settings > Sunbird > Themes.'
+    } else {
+        Info 'The look is on by itself; the discord-rice button in the channel header opens the settings.'
+    }
+    if ($script:NoShader) {
+        Info "For the wallpaper, install $ShaderPlugin under Settings > Sunbird > Plugin Catalog. Without it (or"
+        Info 'desktop-themes) Sunbird shows no Themes tab, and the window is plain dark.'
+    } else {
+        Info "If Sunbird asks whether $ShaderPlugin may run native code, that is what draws the wallpaper."
+    }
+    Info 'Nothing updates the Phoenix version by itself: run this installer again for a newer one.'
+}
+
+function Uninstall-Phoenix([string]$Source, $Homes) {
+    foreach ($sunbird in $Homes) {
+        $themes = Join-Path $sunbird 'themes'
+        $files = @("themes\$ThemeFile", "themes\$ThemeFile.bak", "plugins\$PhoenixPlugin", "plugins\$PhoenixPlugin.bak", 'storage\discord-rice.json')
+        $files += Get-ChildItem (Join-Path $Source 'phoenix\fonts') -Filter '*.ttf' | ForEach-Object { "themes\fonts\$($_.Name)" }
+        $wallpaper = Join-Path $themes $PhoenixWallpaper
+        if (Test-Path $wallpaper) {
+            if ((Get-FileHash $wallpaper).Hash -eq (Get-FileHash (Join-Path $Source "phoenix\$PhoenixWallpaper")).Hash) {
+                $files += "themes\$PhoenixWallpaper"
+            } else {
+                Info "$wallpaper is a picture of your own and stays."
+            }
+        }
+        foreach ($file in $files) {
+            $path = Join-Path $sunbird $file
+            if (-not (Test-Path $path)) { continue }
+            try { Remove-Item $path -Force; Info "removed $path" } catch { Warn "Couldn't remove $path. Quit Discord and run this again." }
+        }
+        $fonts = Join-Path $themes 'fonts'
+        if ((Test-Path $fonts) -and -not (Get-ChildItem $fonts -Force | Select-Object -First 1)) { Remove-Item $fonts }
+        if (Test-Path (Join-Path $sunbird "plugins\$ShaderPlugin.wasm")) {
+            Info "$ShaderPlugin is Sunbird's own plugin and stays. Uninstall it in Sunbird's Plugins tab if you don't need it."
+        }
+        $config = Join-Path $sunbird 'themes.json'
+        if ((Test-Path $config) -and ([IO.File]::ReadAllText($config) -match '@name discord-rice wallpaper')) {
+            Info "The wallpaper block is still in $config. With Discord closed, delete its quick_css line."
+        }
+        Info 'Restart Discord to finish.'
     }
 }
 
@@ -489,6 +648,8 @@ function Install-Plugins([string]$Source) {
 
 function Uninstall-All([string]$Source) {
     Step 'Removing discord-rice'
+    Uninstall-Phoenix $Source @(Get-SunbirdHomes)
+    if ($Phoenix) { return }
     foreach ($mod in Get-Mods) {
         $files = @((Join-Path $mod.Dir "themes\$ThemeFile"), (Join-Path $mod.Dir "themes\$ThemeFile.bak"))
         if ($mod.Name -eq 'BetterDiscord') {
@@ -531,8 +692,28 @@ try {
         return
     }
 
+    $sunbirds = @(Get-SunbirdHomes)
+    if ($sunbirds) { Install-Phoenix $source $sunbirds }
+    if ($Phoenix) {
+        if (-not $sunbirds) {
+            Warn 'Found no Sunbird on this PC, so nothing was installed.'
+            Info 'Install it first (https://github.com/sunbird-tools/sunbird#install), start Discord through it once,'
+            Info 'and run this again.'
+            return
+        }
+        Step 'Done'
+        Show-PhoenixHelp
+        return
+    }
+
     $mods = @(Get-Mods)
     $wantPlugins = [bool]$Plugins
+    if ($sunbirds -and -not $mods -and -not $wantPlugins) {
+        # Phoenix only: no reason to bring up Vencord, which doesn't load in it
+        Step 'Done'
+        Show-PhoenixHelp
+        return
+    }
     if (-not $mods -and -not $wantPlugins -and -not $ThemeOnly) {
         # plain Discord with no mod yet: this script can bring Vencord itself, as the build the plugins need
         Info 'Found no Vencord, Vesktop or BetterDiscord on this PC.'
@@ -545,6 +726,7 @@ try {
         Info 'To set up Vencord with the theme and the plugins without being asked anything, run:'
         Info "  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/$Repo/main/install.ps1))) -Plugins -InstallTools"
         Info 'Or install a mod yourself first (https://vencord.dev or https://betterdiscord.app) and run this again.'
+        Info 'For Discord Phoenix that mod is Sunbird: https://github.com/sunbird-tools/sunbird#install'
         return
     }
     $noModAtStart = -not $mods
@@ -589,6 +771,7 @@ try {
         Info 'BetterDiscord: turn on discord-rice under Settings > Themes, and the plugins under Settings >'
         Info 'Plugins. DiscordRiceUpdater is the one that keeps the theme and the others up to date.'
     }
+    if ($sunbirds) { Show-PhoenixHelp }
 } finally {
     if ($TempDir -and (Test-Path $TempDir)) { Remove-Item $TempDir -Recurse -Force -ErrorAction SilentlyContinue }
 }

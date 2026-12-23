@@ -11,7 +11,7 @@ body:
         - install.sh (Linux, macOS)
         - RiceUpdater (Vencord)
         - DiscordRiceUpdater (BetterDiscord)
-        - Installing by hand on Discord Phoenix (Sunbird)
+        - Discord Phoenix (Sunbird), with the installer or by hand
     validations:
       required: true
   - type: input
