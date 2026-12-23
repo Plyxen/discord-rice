@@ -34,11 +34,13 @@ A security problem doesn't go in an issue: see the [security policy](SECURITY.md
 Discord's native app has its own files, in `phoenix/`, for [Sunbird](https://github.com/sunbird-tools/sunbird). It shares nothing with the old theme but the drawings the icon font is built from.
 
 - The look is in two places: `discord-rice.theme.css`, and `lookCss()` in `discord-rice.js` for the choices a theme file can't show. A change to one usually belongs in the other.
-- Raise `@version` in both files, and `PLUGIN_VERSION` in the plugin, to the same number.
+- Raise `@version` and `PLUGIN_VERSION` in the plugin with every change to it, then run `python phoenix/tools/build-index.py` and commit `sunbird-plugins.json` with it. Sunbird updates from that list, only to a higher number and only when the checksum fits, so without it nobody gets the change. Run it after a release of discord-quests too.
+- When the theme file changes, raise its `@version`, the same number at the end of its `@description` (the only part a plugin can read), and `THEME_VERSION` in the plugin. The plugin then tells people to run the installer again, so change the theme file only when it is worth that.
+- An update that asks for another permission is refused by Sunbird until the plugin is installed again.
 - Sunbird's rules are not CSS in a browser: only part of CSS works, and a rule finds a part of the window by the name Discord gave it. Sunbird's [element rules](https://github.com/sunbird-tools/sunbird/blob/main/docs/element-rules.md) page says what does. A rule it can't use is left out, with a line in its log.
 - `fonts/discord-rice-icons.ttf` and `fonts/discord-rice-tiles.ttf` are built by `tools/build-icons.py`, so don't edit them.
 - The phone theme, `discord-rice-phone.theme.css`, is colours only.
-- Say which versions of Discord and Sunbird you tried it on. There is no updater there, so people get a change when they run the installer again.
+- Say which versions of Discord and Sunbird you tried it on. A theme file reaches people only when they run the installer again.
 
 ## Changing the installers
 

@@ -1,0 +1,24 @@
+[
+  {
+    "name": "discord-rice",
+    "version": "0.10.0",
+    "description": "discord-rice on Phoenix: the look, and the discord-rice window that sets it",
+    "platform": [
+      "desktop"
+    ],
+    "format": "js",
+    "url": "https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/discord-rice.js",
+    "sha256": "175b14f98086346a822e3560a80b1a759659265c925e4b18aba14e28f702032d"
+  },
+  {
+    "name": "discord-quests",
+    "version": "0.4.1",
+    "description": "A quest board for Discord Phoenix, opens with /quests",
+    "platform": [
+      "desktop"
+    ],
+    "format": "wasm",
+    "url": "https://github.com/Plyxen/discord-quests/releases/download/v0.4.1/discord-quests.wasm",
+    "sha256": "6b1c7c79b9e4595ad80b55e698a2ce4fe4cdc172b06fa1c146ed0a6ab0ece782"
+  }
+]

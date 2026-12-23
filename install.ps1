@@ -30,7 +30,10 @@
          before that plugin may run. This script does not install Sunbird.
          Also in the menu: discord-quests (github.com/Plyxen/discord-quests), a quest board for Sunbird. Its
          newest release is downloaded from GitHub and checked against the checksum GitHub lists. Its
-         automation stays off unless you tick that too (see -QuestAutomation).
+         automation stays off unless you tick it: Auto-accept, Auto-complete and Auto-claim are three lines, set
+         the way you tick them (see -QuestAutomation).
+         Automatic updates: adds this project's list to Sunbird's plugin repositories, so Sunbird gets newer
+         versions of the rice plugin and discord-quests when Discord starts. The theme file it can't update.
 
     Run it again whenever you like: it replaces what it installed and leaves everything else alone. A
     theme file you edited yourself is kept next to the new one as .bak.
@@ -112,7 +115,14 @@ $ShaderPlugin = 'shader-background' # Sunbird's own plugin that draws a theme's 
 $SunbirdRegistry = 'https://plugins.sunbird.tools'
 $QuestsRepo = 'Plyxen/discord-quests' # the quest board for Sunbird
 $QuestsPlugin = 'discord-quests'
-$QuestSwitches = @('auto_accept', 'auto_complete', 'auto_claim')
+# discord-quests' automation: the key in the menu, and the switch in the plugin's settings
+$QuestSwitches = [ordered]@{
+    'phoenix:autoaccept'   = 'auto_accept'
+    'phoenix:autocomplete' = 'auto_complete'
+    'phoenix:autoclaim'    = 'auto_claim'
+}
+# The list of plugins Sunbird can update from, and which of them it is asked to
+$PluginIndex = "https://raw.githubusercontent.com/$Repo/main/phoenix/sunbird-plugins.json"
 
 # The plugins as the list shows them, by their file (BetterDiscord) or folder (Vencord) in the repo. A new
 # plugin has to be added here and in install.sh.
@@ -128,7 +138,7 @@ $VencordPlugins = [ordered]@{
     'codeBlockButton'     = 'CodeBlockButton: a code block button in the chat bar'
     'riceUpdater.desktop' = 'RiceUpdater: keeps the theme and the plugins up to date'
 }
-$RiskyPicks = @('orion', 'phoenix:questauto') # never ticked without being asked for one by one
+$RiskyPicks = @('orion') + $QuestSwitches.Keys # never ticked without being asked for one by one
 $Picks = @() # the keys of what is to be installed, from Get-Items
 $Chosen = $false # true when they were picked in the menu, so nothing needs asking again
 
@@ -428,10 +438,16 @@ function Get-QuestsPlugin([string]$To) {
     }
 }
 
-function Ask-QuestAutomation {
+function Ask-QuestAutomation([string]$Key) {
     Write-Host ''
-    Info "This turns on Auto-accept, Auto-complete and Auto-claim in $($QuestsPlugin): it takes Orb quests and"
-    Info 'completes them without you playing or watching, by telling Discord that you did.'
+    switch ($Key) {
+        'phoenix:autoaccept' { Info "Auto-accept in $($QuestsPlugin): it accepts new Orb quests for you." }
+        'phoenix:autocomplete' {
+            Info "Auto-complete in $($QuestsPlugin): it completes the Orb quests you have accepted without you playing or"
+            Info 'watching, by telling Discord that you did.'
+        }
+        'phoenix:autoclaim' { Info "Auto-claim in $($QuestsPlugin): it claims the reward when an Orb quest is done." }
+    }
     Warn 'Discord has been restricting accounts for quest automation since April 2026. The risk is yours.'
     return (Ask '  Turn it on?')
 }
@@ -440,22 +456,24 @@ function Test-PhoenixRunning {
     return [bool](Get-Process -Name 'Discord*' -ErrorAction SilentlyContinue | Where-Object { $_.Path -match '\\DiscordPhoenix\\|\\phoenix-\d' })
 }
 
-# The text of Sunbird's plugins.json with the quest switches on. Only that spot is changed, so everything
-# else in the file stays as Sunbird wrote it. The name with a colon is only ever its entry under "settings".
-function Get-QuestSettings([string]$Text) {
+# The text of Sunbird's plugins.json with the quest switches as ticked: $Wanted holds 'true' or 'false' for each.
+# Only that spot is changed, so everything else in the file stays as Sunbird wrote it. The name with a colon is
+# only ever its entry under "settings".
+function Get-QuestSettings([string]$Text, $Wanted) {
     $entry = [regex]::Match($Text, "`"$QuestsPlugin`"\s*:\s*\{([^{}]*)\}")
     if ($entry.Success) {
         $body = $entry.Groups[1]
         $new = $body.Value
-        foreach ($key in $QuestSwitches) {
+        foreach ($key in $Wanted.Keys) {
+            $value = $Wanted[$key]
             $switch = [regex]"(`"$key`"\s*:\s*)(true|false)"
-            if ($switch.IsMatch($new)) { $new = $switch.Replace($new, '${1}true') }
-            elseif ($new.Trim()) { $new = "$new,`"$key`":true" }
-            else { $new = "`"$key`":true" }
+            if ($switch.IsMatch($new)) { $new = $switch.Replace($new, "`${1}$value") }
+            elseif ($new.Trim()) { $new = "$new,`"$key`":$value" }
+            else { $new = "`"$key`":$value" }
         }
         return $Text.Substring(0, $body.Index) + $new + $Text.Substring($body.Index + $body.Length)
     }
-    $new = "`"$QuestsPlugin`":{" + (($QuestSwitches | ForEach-Object { "`"$_`":true" }) -join ',') + '}'
+    $new = "`"$QuestsPlugin`":{" + (($Wanted.Keys | ForEach-Object { "`"$_`":$($Wanted[$_])" }) -join ',') + '}'
     $open = [regex]::Match($Text, '"settings"\s*:\s*\{')
     if (-not $open.Success) {
         $open = [regex]::Match($Text, '^\s*\{')
@@ -467,7 +485,10 @@ function Get-QuestSettings([string]$Text) {
     return $Text.Substring(0, $open.Index + $open.Length) + $new + $rest
 }
 
-function Enable-QuestAutomation($Homes) {
+# Sets the three switches the way they were ticked, the ones left out to off.
+function Set-QuestAutomation($Homes) {
+    $wanted = [ordered]@{}
+    foreach ($key in $QuestSwitches.Keys) { $wanted[$QuestSwitches[$key]] = if (Test-Picked $key) { 'true' } else { 'false' } }
     if (Test-PhoenixRunning) {
         Warn 'Discord is running, and would undo this. Quit it first: right-click its icon next to the clock > Quit Discord.'
         try { Read-Host '  Press Enter when it is closed' | Out-Null } catch { }
@@ -480,9 +501,9 @@ function Enable-QuestAutomation($Homes) {
             if (-not (Test-Path (Join-Path $sunbird "plugins\$QuestsPlugin.wasm"))) { $problem = 'the plugin is not there'; continue }
             if (-not (Test-Path $file)) { $problem = 'Sunbird has not run yet, so it has no settings'; continue }
             try {
-                $text = Get-QuestSettings ([IO.File]::ReadAllText($file))
+                $text = Get-QuestSettings ([IO.File]::ReadAllText($file)) $wanted
                 $now = ($text | ConvertFrom-Json).settings.$QuestsPlugin
-                foreach ($key in $QuestSwitches) { if ($now.$key -ne $true) { throw 'it is not what was expected' } }
+                foreach ($key in $wanted.Keys) { if ([string]$now.$key -ne $wanted[$key]) { throw 'it is not what was expected' } }
                 [IO.File]::WriteAllText("$file.rice-new", $text, (New-Object Text.UTF8Encoding $false))
                 Move-Item "$file.rice-new" $file -Force
                 $done = $true
@@ -492,10 +513,83 @@ function Enable-QuestAutomation($Homes) {
         }
     }
     if ($done) {
-        Info "Sunbird: $QuestsPlugin accepts, completes and claims Orb quests by itself from now on"
+        $state = foreach ($key in $wanted.Keys) { "$($key.Replace('auto_', 'auto-')) $(if ($wanted[$key] -eq 'true') { 'on' } else { 'off' })" }
+        Info "Sunbird: $($QuestsPlugin): $($state -join ', ')"
     } else {
-        Warn "The quest automation was not turned on ($problem)."
-        Info 'Turn it on yourself under Settings > Sunbird > Plugins > Discord Quests.'
+        Warn "The quest automation was not set ($problem)."
+        Info 'Set it yourself under Settings > Sunbird > Plugins > Discord Quests.'
+    }
+}
+
+# Changes one of the small JSON files Sunbird keeps in its folder. $Change gets the text and returns the new one,
+# which has to be JSON still.
+function Edit-SunbirdFile([string]$File, [string]$Empty, [scriptblock]$Change) {
+    $text = $Empty
+    if (Test-Path $File) { $text = [IO.File]::ReadAllText($File) }
+    $new = & $Change $text
+    if ($new -ceq $text) { return }
+    [void]($new | ConvertFrom-Json)
+    [IO.File]::WriteAllText("$File.rice-new", $new, (New-Object Text.UTF8Encoding $false))
+    Move-Item "$File.rice-new" $File -Force
+}
+
+# $Text with $New as the first thing inside its outer [ ] or { }.
+function Add-JsonEntry([string]$Text, [string]$New) {
+    if ($Text -notmatch '^\s*[\[{]') { throw 'it is not what was expected' }
+    $at = $Text.IndexOfAny([char[]]'[{') + 1
+    $rest = $Text.Substring($at)
+    if ($rest -notmatch '^\s*[\]}]') { $New += ',' }
+    return $Text.Substring(0, $at) + "`n  $New" + $rest
+}
+
+# Whether Sunbird has this project's list among its plugin repositories.
+function Test-Updates([string]$Sunbird) {
+    $file = Join-Path $Sunbird 'repos.json'
+    return (Test-Path $file) -and [IO.File]::ReadAllText($file).Contains("`"$PluginIndex`"")
+}
+
+# Adds this project's list to Sunbird's plugin repositories, and notes that the plugins that are here came from
+# it. Sunbird does the updating itself, when Discord starts. The same as Add Repository in its Plugin Catalog.
+function Add-Updates([string]$Sunbird) {
+    $names = @()
+    if (Test-Path (Join-Path $Sunbird "plugins\$PhoenixPlugin")) { $names += 'discord-rice' }
+    if (Test-Path (Join-Path $Sunbird "plugins\$QuestsPlugin.wasm")) { $names += $QuestsPlugin }
+    if (-not $names) { return }
+    try {
+        Edit-SunbirdFile (Join-Path $Sunbird 'repos.json') "[`n]" {
+            param($Text)
+            if ($Text.Contains("`"$PluginIndex`"")) { $Text } else { Add-JsonEntry $Text "`"$PluginIndex`"" }
+        }
+        Edit-SunbirdFile (Join-Path $Sunbird 'plugin-sources.json') "{`n}" {
+            param($Text)
+            foreach ($name in $names) {
+                $entry = [regex]"(`"$name`"\s*:\s*`")[^`"]*`""
+                if ($entry.IsMatch($Text)) { $Text = $entry.Replace($Text, "`${1}$PluginIndex`"") }
+                else { $Text = Add-JsonEntry $Text "`"$name`": `"$PluginIndex`"" }
+            }
+            $Text
+        }
+        Info "Sunbird: keeps $($names -join ' and ') up to date from github.com/$Repo"
+    } catch {
+        Warn "Automatic updates could not be set up ($($_.Exception.Message))."
+        Info 'Add the list yourself under Settings > Sunbird > Plugin Catalog > Add Repository:'
+        Info "  $PluginIndex"
+    }
+}
+
+function Remove-Updates([string]$Sunbird) {
+    $index = '"' + [regex]::Escape($PluginIndex) + '"'
+    foreach ($spot in @(@('repos.json', $index), @('plugin-sources.json', "`"[^`"]*`"\s*:\s*$index"))) {
+        $file = Join-Path $Sunbird $spot[0]
+        if (-not (Test-Path $file)) { continue }
+        try {
+            Edit-SunbirdFile $file '' {
+                param($Text)
+                ($Text -replace ",\s*$($spot[1])", '') -replace "$($spot[1])\s*,?", ''
+            }
+            # nothing else in it: Sunbird makes a new one when it needs it
+            if ([IO.File]::ReadAllText($file) -match '^\s*(\[\s*\]|\{\s*\})\s*$') { Remove-Item $file -Force }
+        } catch { Warn "Couldn't take this project's list out of $file." }
     }
 }
 
@@ -537,6 +631,7 @@ function Install-Phoenix([string]$Source, $Homes) {
         }
         if (Test-Path (Join-Path $plugins $PhoenixPlugin)) { $script:HasPhoenixPlugin = $true }
         if (Test-Picked 'phoenix:quests') { Get-QuestsPlugin (Join-Path $plugins "$QuestsPlugin.wasm") }
+        if (Test-Picked 'phoenix:updates') { Add-Updates $sunbird }
 
         $shader = Join-Path $plugins "$ShaderPlugin.wasm"
         if (Test-Path $shader) { continue } # Sunbird keeps it up to date itself
@@ -550,7 +645,7 @@ function Install-Phoenix([string]$Source, $Homes) {
         }
         if (-not $wanted -or -not (Get-ShaderPlugin $shader)) { $script:NoShader = $true }
     }
-    if (Test-Picked 'phoenix:questauto') { Enable-QuestAutomation $Homes }
+    if ($QuestSwitches.Keys | Where-Object { Test-Picked $_ }) { Set-QuestAutomation $Homes }
 }
 
 function Show-PhoenixHelp {
@@ -567,7 +662,12 @@ function Show-PhoenixHelp {
     } else {
         Info "If Sunbird asks whether $ShaderPlugin may run native code, that is what draws the wallpaper."
     }
-    Info 'Nothing updates the Phoenix version by itself: run this installer again for a newer one.'
+    if ($sunbirds | Where-Object { Test-Updates $_ }) {
+        Info 'When Discord starts, Sunbird looks for newer versions of the plugins. Sunbird 0.8.7 and older ask first.'
+        Info 'It cannot update the theme file: the plugin tells you when to run this installer again for that.'
+    } else {
+        Info 'Nothing updates the Phoenix version by itself: run this installer again for a newer one.'
+    }
 }
 
 function Uninstall-Phoenix([string]$Source, $Homes) {
@@ -588,6 +688,7 @@ function Uninstall-Phoenix([string]$Source, $Homes) {
             if (-not (Test-Path $path)) { continue }
             try { Remove-Item $path -Force; Info "removed $path" } catch { Warn "Couldn't remove $path. Quit Discord and run this again." }
         }
+        Remove-Updates $sunbird
         $fonts = Join-Path $themes 'fonts'
         if ((Test-Path $fonts) -and -not (Get-ChildItem $fonts -Force | Select-Object -First 1)) { Remove-Item $fonts }
         if (Test-Path (Join-Path $sunbird "plugins\$ShaderPlugin.wasm")) {
@@ -817,7 +918,13 @@ function Get-Items($Homes, $Mods, [bool]$NewVencord) {
         }
         $quests = [bool]($Homes | Where-Object { Test-Path (Join-Path $_ "plugins\$QuestsPlugin.wasm") })
         Add-Item 'phoenix:quests' $group "$($QuestsPlugin): a quest board, opens with /quests" (($first -or $quests) -and -not $ThemeOnly)
-        Add-Item 'phoenix:questauto' $group "$QuestsPlugin with its automation on: accepts, completes and claims Orb quests by`n          itself. Risky for your account" ($QuestAutomation -and -not $ThemeOnly)
+        # a plugin from before 0.10 was installed when this could not be picked yet, so it was not left out
+        $old = [bool]($Homes | Where-Object { (Test-Path (Join-Path $_ "plugins\$PhoenixPlugin")) -and (Get-Content (Join-Path $_ "plugins\$PhoenixPlugin") -TotalCount 5) -match '^// @version 0\.\d\.' })
+        $on = ($first -or $old -or [bool]($Homes | Where-Object { Test-Updates $_ })) -and -not $ThemeOnly
+        Add-Item 'phoenix:updates' $group "Automatic updates: Sunbird gets newer versions of these two plugins from`n          this project's list on GitHub when Discord starts" $on
+        Add-Item 'phoenix:autoaccept' $group "Auto-accept: $QuestsPlugin accepts Orb quests for you. Risky for your account" ($QuestAutomation -and -not $ThemeOnly)
+        Add-Item 'phoenix:autocomplete' $group 'Auto-complete: it completes them without you playing. Risky for your account' ($QuestAutomation -and -not $ThemeOnly)
+        Add-Item 'phoenix:autoclaim' $group 'Auto-claim: it claims the reward when one is done. Risky for your account' ($QuestAutomation -and -not $ThemeOnly)
     }
 
     # the rice's plugins without the theme file: the theme was left out, or comes by the online link
@@ -864,7 +971,7 @@ function Test-NeedsYes($Item) {
 function Switch-Item($Item) {
     if (-not (Test-NeedsYes $Item)) { $Item.On = -not $Item.On }
     elseif ($Item.Key -eq 'orion') { $Item.On = Ask-Orion }
-    else { $Item.On = Ask-QuestAutomation }
+    else { $Item.On = Ask-QuestAutomation $Item.Key }
 }
 
 # Whether this window can show the menu: a real console with a keyboard. PowerShell ISE has neither.
@@ -1141,7 +1248,7 @@ try {
         if ($answer -eq 'nobody') {
             # nobody to say yes: only copy files into the mods that are there
             foreach ($item in $items) {
-                if ($newVencord -or $item.Key -like 'vencord:*' -or $item.Key -in @('orion', 'phoenix:shader', 'phoenix:quests')) { $item.On = $false }
+                if ($newVencord -or $item.Key -like 'vencord:*' -or $item.Key -in @('orion', 'phoenix:shader', 'phoenix:quests', 'phoenix:updates')) { $item.On = $false }
             }
         }
     }
@@ -1164,7 +1271,7 @@ try {
         $script:Picks += 'phoenix:theme'
     }
 
-    if ((Test-Picked 'phoenix:questauto') -and -not (Test-Picked 'phoenix:quests')) { $script:Picks += 'phoenix:quests' }
+    if (($QuestSwitches.Keys | Where-Object { Test-Picked $_ }) -and -not (Test-Picked 'phoenix:quests')) { $script:Picks += 'phoenix:quests' }
 
     $source = Get-Source
     if ($sunbirds) { Install-Phoenix $source $sunbirds }

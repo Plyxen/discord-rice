@@ -27,7 +27,10 @@
 #      run. This script does not install Sunbird.
 #      Also in the menu: discord-quests (github.com/Plyxen/discord-quests), a quest board for Sunbird. Its
 #      newest release is downloaded from GitHub and checked against the checksum GitHub lists. Its
-#      automation stays off unless you tick that too (see --help).
+#      automation stays off unless you tick it: Auto-accept, Auto-complete and Auto-claim are three lines, set the
+#      way you tick them (see --help).
+#      Automatic updates: adds this project's list to Sunbird's plugin repositories, so Sunbird gets newer
+#      versions of the rice plugin and discord-quests when Discord starts. The theme file it can't update.
 #
 # With plain Discord and no mod at all, it offers step 3 straight away: that brings Vencord too. Where
 # Discord came from a package (pacman, apt, dnf) or is a Flatpak for the whole system, only an
@@ -52,6 +55,8 @@ SHADER_PLUGIN="shader-background" # Sunbird's own plugin that draws a theme's wa
 SUNBIRD_REGISTRY="https://plugins.sunbird.tools"
 QUESTS_REPO="Plyxen/discord-quests" # the quest board for Sunbird
 QUESTS_PLUGIN="discord-quests"
+# the list of plugins Sunbird can update from
+PLUGIN_INDEX="https://raw.githubusercontent.com/$REPO/main/phoenix/sunbird-plugins.json"
 
 # The plugins as the list shows them, by their file (BetterDiscord) or folder (Vencord) in the repo. A new
 # plugin has to be added here and in install.ps1.
@@ -969,38 +974,52 @@ get_quests_plugin() { # the file to write
     info "Sunbird: plugin $QUESTS_PLUGIN $version, from github.com/$QUESTS_REPO"
 }
 
-ask_quest_automation() {
+ask_quest_automation() { # its key in the menu
     printf '\n'
-    info "This turns on Auto-accept, Auto-complete and Auto-claim in $QUESTS_PLUGIN: it takes Orb quests and"
-    info "completes them without you playing or watching, by telling Discord that you did."
+    case "$1" in
+        phoenix:autoaccept) info "Auto-accept in $QUESTS_PLUGIN: it accepts new Orb quests for you." ;;
+        phoenix:autocomplete)
+            info "Auto-complete in $QUESTS_PLUGIN: it completes the Orb quests you have accepted without you playing or"
+            info "watching, by telling Discord that you did."
+            ;;
+        phoenix:autoclaim) info "Auto-claim in $QUESTS_PLUGIN: it claims the reward when an Orb quest is done." ;;
+    esac
     warn "Discord has been restricting accounts for quest automation since April 2026. The risk is yours."
     ask "  Turn it on?"
 }
 
 discord_running() { have pgrep && pgrep -i discord >/dev/null 2>&1; }
 
-# Turns the quest switches on in Sunbird's plugins.json. Only that spot is changed, so everything else in the
+# What a switch of discord-quests is to be: the way it was ticked, so off when it was left out.
+quest_switch() { # accept, complete or claim
+    if picked "phoenix:auto$1"; then printf true; else printf false; fi
+}
+quest_automation_picked() { picked phoenix:autoaccept || picked phoenix:autocomplete || picked phoenix:autoclaim; }
+
+# Sets the quest switches in Sunbird's plugins.json. Only that spot is changed, so everything else in the
 # file stays as Sunbird wrote it. The name with a colon is only ever its entry under "settings".
 set_quest_switches() { # the file
-    local json re key before body after new=""
+    local json re key value before body after new=""
     json="$(tr -d '\r\n' <"$1")" # line ends are only ever between things in JSON, never in them
     re="^(.*\"$QUESTS_PLUGIN\"[[:space:]]*:[[:space:]]*\{)([^{}]*)(\}.*)\$"
     if [[ $json =~ $re ]]; then
         before="${BASH_REMATCH[1]}"
         body="${BASH_REMATCH[2]}"
         after="${BASH_REMATCH[3]}"
-        for key in auto_accept auto_complete auto_claim; do
+        for key in accept complete claim; do
+            value="$(quest_switch "$key")"
+            key="auto_$key"
             re="^(.*\"$key\"[[:space:]]*:[[:space:]]*)(true|false)(.*)\$"
             if [[ $body =~ $re ]]; then
-                body="${BASH_REMATCH[1]}true${BASH_REMATCH[3]}"
+                body="${BASH_REMATCH[1]}$value${BASH_REMATCH[3]}"
             else
                 if [ -n "${body//[[:space:]]/}" ]; then body="$body,"; fi
-                body="$body\"$key\":true"
+                body="$body\"$key\":$value"
             fi
         done
         new="$before$body$after"
     else
-        body="\"$QUESTS_PLUGIN\":{\"auto_accept\":true,\"auto_complete\":true,\"auto_claim\":true}"
+        body="\"$QUESTS_PLUGIN\":{\"auto_accept\":$(quest_switch accept),\"auto_complete\":$(quest_switch complete),\"auto_claim\":$(quest_switch claim)}"
         re='^(.*"settings"[[:space:]]*:[[:space:]]*\{)(.*\}[[:space:]]*)$'
         if ! [[ $json =~ $re ]]; then
             body="\"settings\":{$body}"
@@ -1017,8 +1036,9 @@ set_quest_switches() { # the file
     cp -p "$1" "$1.rice-new" && printf '%s' "$new" >"$1.rice-new" && mv -f "$1.rice-new" "$1"
 }
 
-enable_quest_automation() { # Sunbird's folder
-    local problem="" _
+# Sets the three switches the way they were ticked, the ones left out to off.
+set_quest_automation() { # Sunbird's folder
+    local problem="" state="" key _
     if discord_running; then
         warn "Discord is running, and would undo this. Quit it completely first."
         if has_tty; then
@@ -1036,11 +1056,90 @@ enable_quest_automation() { # Sunbird's folder
         problem="plugins.json could not be changed"
     fi
     if [ -z "$problem" ]; then
-        info "Sunbird: $QUESTS_PLUGIN accepts, completes and claims Orb quests by itself from now on"
+        for key in accept complete claim; do
+            if [ "$(quest_switch "$key")" = true ]; then state="$state, auto-$key on"; else state="$state, auto-$key off"; fi
+        done
+        info "Sunbird: $QUESTS_PLUGIN: ${state#, }"
     else
-        warn "The quest automation was not turned on ($problem)."
-        info "Turn it on yourself under Settings > Sunbird > Plugins > Discord Quests."
+        warn "The quest automation was not set ($problem)."
+        info "Set it yourself under Settings > Sunbird > Plugins > Discord Quests."
     fi
+}
+
+# Whether Sunbird has this project's list among its plugin repositories.
+has_updates() { grep -qF "\"$PLUGIN_INDEX\"" "$1/repos.json" 2>/dev/null; } # Sunbird's folder
+
+# Puts an entry first in a JSON list ([) or object ({). Fails when the file holds something else.
+add_json_entry() { # the file, [ or {, the entry
+    local json="" re rest entry="$3" close="]"
+    if [ "$2" = "{" ]; then close="}"; fi
+    if [ -f "$1" ]; then json="$(tr -d '\r\n' <"$1")"; else json="$2$close"; fi
+    re="^[[:space:]]*\\$2(.*)\\$close[[:space:]]*\$"
+    [[ $json =~ $re ]] || return 1
+    rest="${BASH_REMATCH[1]}"
+    if [ -n "${rest//[[:space:]]/}" ]; then entry="$entry,"; fi
+    # a copy first, so the new file keeps the old one's permissions
+    if [ -f "$1" ]; then cp -p "$1" "$1.rice-new" || return 1; fi
+    printf '%s\n  %s%s\n%s\n' "$2" "$entry" "$rest" "$close" >"$1.rice-new" && mv -f "$1.rice-new" "$1"
+}
+
+# Notes where a plugin came from in Sunbird's plugin-sources.json.
+set_plugin_source() { # Sunbird's folder, the plugin
+    local file="$1/plugin-sources.json" json re
+    if [ -f "$file" ]; then
+        json="$(tr -d '\r\n' <"$file")"
+        re="^(.*\"$2\"[[:space:]]*:[[:space:]]*\")[^\"]*(\".*)\$"
+        if [[ $json =~ $re ]]; then
+            cp -p "$file" "$file.rice-new" && printf '%s' "${BASH_REMATCH[1]}$PLUGIN_INDEX${BASH_REMATCH[2]}" >"$file.rice-new" &&
+                mv -f "$file.rice-new" "$file"
+            return
+        fi
+    fi
+    add_json_entry "$file" "{" "\"$2\": \"$PLUGIN_INDEX\""
+}
+
+# Adds this project's list to Sunbird's plugin repositories, and notes that the plugins that are here came from
+# it. Sunbird does the updating itself, when Discord starts. The same as Add Repository in its Plugin Catalog.
+add_updates() { # Sunbird's folder
+    local names=() name ok=1
+    if [ -f "$1/plugins/$PHOENIX_PLUGIN" ]; then names+=("discord-rice"); fi
+    if [ -f "$1/plugins/$QUESTS_PLUGIN.wasm" ]; then names+=("$QUESTS_PLUGIN"); fi
+    if [ "${#names[@]}" -eq 0 ]; then return 0; fi
+    if ! has_updates "$1"; then add_json_entry "$1/repos.json" "[" "\"$PLUGIN_INDEX\"" || ok=0; fi
+    for name in "${names[@]}"; do
+        if [ "$ok" = 1 ]; then set_plugin_source "$1" "$name" || ok=0; fi
+    done
+    if [ "$ok" = 1 ]; then
+        name="${names[*]}"
+        info "Sunbird: keeps ${name// / and } up to date from github.com/$REPO"
+    else
+        warn "Automatic updates could not be set up."
+        info "Add the list yourself under Settings > Sunbird > Plugin Catalog > Add Repository:"
+        info "  $PLUGIN_INDEX"
+    fi
+}
+
+remove_updates() { # Sunbird's folder
+    local file json re url="\"${PLUGIN_INDEX//./\\.}\"" was
+    for file in "$1/repos.json" "$1/plugin-sources.json"; do
+        if ! grep -qF "\"$PLUGIN_INDEX\"" "$file" 2>/dev/null; then continue; fi
+        json="$(tr -d '\r\n' <"$file")"
+        was=""
+        re="$url"
+        if [ "$file" = "$1/plugin-sources.json" ]; then re="\"[^\"]*\"[[:space:]]*:[[:space:]]*$url"; fi
+        while [ "$json" != "$was" ]; do
+            was="$json"
+            if [[ $json =~ ^(.*),[[:space:]]*$re(.*)$ ]] || [[ $json =~ ^(.*)$re[[:space:]]*,?(.*)$ ]]; then
+                json="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+            fi
+        done
+        # nothing else in it: Sunbird makes a new one when it needs it
+        if [[ ${json//[[:space:]]/} == "[]" || ${json//[[:space:]]/} == "{}" ]]; then
+            rm -f "$file"
+            continue
+        fi
+        cp -p "$file" "$file.rice-new" && printf '%s' "$json" >"$file.rice-new" && mv -f "$file.rice-new" "$file"
+    done
 }
 
 install_phoenix() { # Sunbird's folder
@@ -1069,7 +1168,8 @@ install_phoenix() { # Sunbird's folder
         info "Sunbird: plugin discord-rice"
     fi
     if picked phoenix:quests; then get_quests_plugin "$plugins/$QUESTS_PLUGIN.wasm"; fi
-    if picked phoenix:questauto; then enable_quest_automation "$1"; fi
+    if picked phoenix:updates; then add_updates "$1"; fi
+    if quest_automation_picked; then set_quest_automation "$1"; fi
 
     # Sunbird keeps the one that is there up to date itself
     if [ -f "$plugins/$SHADER_PLUGIN.wasm" ]; then return 0; fi
@@ -1100,7 +1200,12 @@ phoenix_help() {
     else
         info "If Sunbird asks whether $SHADER_PLUGIN may run native code, that is what draws the wallpaper."
     fi
-    info "Nothing updates the Phoenix version by itself: run this installer again for a newer one."
+    if has_updates "$sunbird"; then
+        info "When Discord starts, Sunbird looks for newer versions of the plugins. Sunbird 0.8.7 and older ask first."
+        info "It cannot update the theme file: the plugin tells you when to run this installer again for that."
+    else
+        info "Nothing updates the Phoenix version by itself: run this installer again for a newer one."
+    fi
 }
 
 uninstall_phoenix() { # Sunbird's folder
@@ -1118,6 +1223,7 @@ uninstall_phoenix() { # Sunbird's folder
             info "removed $1/$file"
         fi
     done
+    remove_updates "$1"
     rmdir "$1/themes/fonts" 2>/dev/null || true
     if [ -f "$1/plugins/$SHADER_PLUGIN.wasm" ]; then
         info "$SHADER_PLUGIN is Sunbird's own plugin and stays. Uninstall it in Sunbird's Plugins tab if you don't need it."
@@ -1164,8 +1270,16 @@ list_items() {
         on="$first"
         if [ -f "$sunbird/plugins/$QUESTS_PLUGIN.wasm" ]; then on=1; fi
         add_item phoenix:quests "$group" "$QUESTS_PLUGIN: a quest board, opens with /quests" "$((on & !theme_only))"
-        add_item phoenix:questauto "$group" "$QUESTS_PLUGIN with its automation on: accepts, completes and claims Orb quests by
-          itself. Risky for your account" "$((quest_automation & !theme_only))"
+        on="$first"
+        if has_updates "$sunbird"; then on=1; fi
+        # a plugin from before 0.10 was installed when this could not be picked yet, so it was not left out
+        if head -n 5 "$sunbird/plugins/$PHOENIX_PLUGIN" 2>/dev/null | grep -q '^// @version 0\.[0-9]\.'; then on=1; fi
+        add_item phoenix:updates "$group" "Automatic updates: Sunbird gets newer versions of these two plugins from
+          this project's list on GitHub when Discord starts" "$((on & !theme_only))"
+        on="$((quest_automation & !theme_only))"
+        add_item phoenix:autoaccept "$group" "Auto-accept: $QUESTS_PLUGIN accepts Orb quests for you. Risky for your account" "$on"
+        add_item phoenix:autocomplete "$group" "Auto-complete: it completes them without you playing. Risky for your account" "$on"
+        add_item phoenix:autoclaim "$group" "Auto-claim: it claims the reward when one is done. Risky for your account" "$on"
     fi
 
     # the rice's plugins without the theme file: the theme was left out, or comes by the online link
@@ -1233,7 +1347,7 @@ list_items() {
 orion_there=0
 
 # These are never ticked without being asked for one by one.
-risky() { [ "$1" = orion ] || [ "$1" = phoenix:questauto ]; }
+risky() { case "$1" in orion | phoenix:auto*) return 0 ;; *) return 1 ;; esac; }
 
 # Whether ticking this one needs a warning and a yes first.
 needs_yes() { # its place in the list
@@ -1247,7 +1361,7 @@ switch_item() { # its place in the list
     elif [ "${item_keys[$1]}" = orion ]; then
         if ask_orion; then item_on[$1]=1; fi
     else
-        if ask_quest_automation; then item_on[$1]=1; fi
+        if ask_quest_automation "${item_keys[$1]}"; then item_on[$1]=1; fi
     fi
 }
 
@@ -1682,7 +1796,7 @@ if [ "$picked_how" != quit ]; then
         if [ "$picked_how" = nobody ]; then
             # nobody to say yes: only copy files into the mods that are there
             if [ "$new_vencord" = 1 ]; then continue; fi
-            case "${item_keys[$i]}" in vencord:* | orion | phoenix:shader | phoenix:quests) continue ;; esac
+            case "${item_keys[$i]}" in vencord:* | orion | phoenix:shader | phoenix:quests | phoenix:updates) continue ;; esac
         fi
         picks="$picks${item_keys[$i]} "
     done
@@ -1704,7 +1818,7 @@ if picked phoenix:plugin && ! picked phoenix:theme && [ ! -f "$sunbird/themes/$T
     picks="${picks}phoenix:theme "
 fi
 
-if picked phoenix:questauto && ! picked phoenix:quests; then picks="${picks}phoenix:quests "; fi
+if quest_automation_picked && ! picked phoenix:quests; then picks="${picks}phoenix:quests "; fi
 
 get_source
 if [ -n "$sunbird" ]; then install_phoenix "$sunbird"; fi

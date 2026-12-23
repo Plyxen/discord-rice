@@ -57,7 +57,7 @@ What isn't ticked is left as it is, never removed. Run the installer again and t
 | `-Plugins` | `--plugins` | Everything, the Vencord plugins too. |
 | `-InstallTools` | `--install-tools` | With the plugins, install git and Node.js without asking, if they are missing. |
 | `-Orion` | `--orion` | With the plugins, also add Orion without asking, or update it. See [Orion](#orion). |
-| `-QuestAutomation` | `--quest-automation` | On Phoenix, turn on discord-quests' automation without asking. See [Quests on Phoenix](#quests-on-phoenix). |
+| `-QuestAutomation` | `--quest-automation` | On Phoenix, turn on all three parts of discord-quests' automation without asking. See [Quests on Phoenix](#quests-on-phoenix). |
 | `-VencordDir <folder>` | `--vencord-dir <folder>` | Where the Vencord source is, or where to download it to. |
 | `-NoInject` | `--no-inject` | Build Vencord with the plugins, but don't point Discord at the build. |
 | `-Phoenix` | `--phoenix` | Only [Discord Phoenix](#install-on-phoenix), and nothing in the other mods: everything for it but the quest automation. |
@@ -344,7 +344,7 @@ The look is on at once, and a discord-rice button sits in the channel header. It
 
 The installer's menu has [discord-quests](https://github.com/Plyxen/discord-quests) as well, a quest board for Sunbird that opens with `/quests`. It downloads the newest release from GitHub and checks it against the checksum listed there.
 
-**Its automation is a line of its own**, never ticked by itself. Ticking it asks once more, and then turns on **Auto-accept**, **Auto-complete** and **Auto-claim**: the plugin takes Orb quests and completes them without you playing or watching, by telling Discord that you did. Discord has been restricting accounts for quest automation since April 2026, so that part is between you and your account. Discord has to be closed for this step, because Sunbird writes the same settings file while it runs; the installer waits for you. The switches are in Sunbird's settings, under **Plugins → Discord Quests**, and that is where you turn them off again: running the installer without that line leaves them as they are.
+**Its automation is three lines of its own**, never ticked by themselves: **Auto-accept** accepts Orb quests for you, **Auto-complete** completes the accepted ones without you playing or watching, by telling Discord that you did, and **Auto-claim** claims the reward. Each asks once more when you tick it. Discord has been restricting accounts for quest automation since April 2026, so that part is between you and your account. If you tick any of them, all three are set the way you ticked them, so the ones you leave out are turned off; with none ticked they stay as they are. Discord has to be closed for this step, because Sunbird writes the same settings file while it runs; the installer waits for you. The switches are also in Sunbird's settings, under **Plugins → Discord Quests**.
 
 ### Install on Phoenix by hand
 
@@ -364,7 +364,13 @@ The installer does nothing you can't do yourself. After installing Sunbird, in D
 
 ### Update on Phoenix
 
-**The Phoenix rice doesn't update itself**: a Sunbird plugin can't write files, which an updater needs. Run the installer again and restart Discord. It replaces the theme and the plugin and keeps your choices, your own wallpaper, and, as `.bak`, a theme or plugin file you edited. The about tab of the discord-rice window shows the version you have, and the first lines of [`discord-rice.js`](phoenix/discord-rice.js) the newest one.
+**The plugins update by themselves** if **Automatic updates** was ticked in the installer. That adds [this project's plugin list](phoenix/sunbird-plugins.json) to Sunbird's plugin repositories, and Sunbird then gets newer versions of the rice plugin and `discord-quests` from it when Discord starts, checked against the checksums in the list. Sunbird 0.8.7 and older show a banner to press first; newer ones install by themselves while **Auto-update Sunbird on launch** is on. An update that asks for more permissions than the plugin has is refused. To stop it, remove the repository in Sunbird's **Plugin Catalog**. Without the installer, add it there with **Add Repository** and install both from it:
+
+```
+https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/sunbird-plugins.json
+```
+
+**The theme file doesn't update by itself**: Sunbird has no way to update a theme, and a plugin can't write files. When a new version of the plugin needs a newer theme file, it says so once, and the about tab of the discord-rice window keeps showing it. Then run the installer again and restart Discord. It replaces the theme and the plugin and keeps your choices, your own wallpaper, and, as `.bak`, a theme or plugin file you edited.
 
 By hand: **Plugins → Install from URL** with the plugin's link from above, and **Themes → Install from URL** with this one. Do both, since the two belong together.
 
@@ -389,6 +395,7 @@ Removing Sunbird itself is in [its guide](https://github.com/sunbird-tools/sunbi
 ### If something is off on Phoenix
 
 - **There is no Themes tab:** `shader-background` (or `desktop-themes`) is not on. Install it from Sunbird's **Plugin Catalog**, or tick it in the installer's menu.
+- **"No Access", "This app isn't available for your account" or "This build expires":** Discord was started without Sunbird, from its own icon or by starting with Windows. Don't log out. Quit it from its icon next to the clock and start it with the **Sunbird** icon, and pin that one instead.
 - **No wallpaper, only dark grey:** `shader-background` is off, its native code was not allowed, or the picture is not in the themes folder. If all three are fine, the discord-rice window's wallpaper tab says whether one of your choices needs [the wallpaper block](#theme-file-or-plugin).
 - **Another font, or empty spots where the home logo and the folder icons should be:** the `fonts` folder is not next to the theme file in the themes folder.
 - **The colours are there but the layout is not:** Sunbird is too old, or a Discord update got ahead of it. Restart Discord through Sunbird, which fetches its newest version.
@@ -401,6 +408,7 @@ The theme and the plugin have run on one PC (Windows, Discord 2.0.101652, Sunbir
 
 | File | What it does |
 | --- | --- |
+| `sunbird-plugins.json` | The list Sunbird updates the plugins from. `tools/build-index.py` writes it. |
 | `discord-rice.js` | A Sunbird plugin, and the main piece: it applies the look and adds the discord-rice button to the channel header, which opens the discord-rice window (about, look, wallpaper, hide, servers). Every switch in it acts at once. It asks for one permission, `http`, for one thing: Sunbird shows a folder's picture only from a link, and the folder looks are pictures in this repo. |
 | `folder-looks` | The folder looks' pictures: an icon and an ASCII tag for each of the old rice's twenty looks. The plugin shows them from GitHub, so they need no installing. |
 | `discord-rice-wallpaper.jpg` | The wallpaper. Replace it with any PNG or JPEG of the same name. |
@@ -462,7 +470,7 @@ Use this file on a phone and not `discord-rice.theme.css`: the desktop file's su
 - The **notification bell**, **video call**, **sticker button** and **gift button** switches, and the hiding of the greyed-out DM profile button, find those buttons by their English labels, so they do nothing when Discord is set to another language. Everything else works in any language.
 - The theme is made for Discord's dark mode on desktop.
 - The BetterDiscord side (the theme's rules for its interface, and the four plugins) is written from BetterDiscord's and Discord's source and tested on a stand-in page, not inside a running BetterDiscord. If something is off there, please open an issue.
-- The installers' menu and their Phoenix part are only tested with made-up folders and stand-ins for the downloads, on Windows and in Ubuntu.
+- The installers' menu and their Phoenix part are only tested with made-up folders and stand-ins for the downloads, on Windows and in Ubuntu. An automatic update has not been seen in a real Discord yet.
 - The installers are tested on Windows. `install.sh` has run for real on one Linux PC with a Flatpak Discord; its `sudo` step and macOS are only tested with fake folders. If it goes wrong for you, [say what it printed](https://github.com/Plyxen/discord-rice/issues/new/choose).
 - In BetterDiscord the inbox button is hidden from the outside instead of never being drawn, and the folder looks find a folder by an id Discord puts on it. Both can stop working after a Discord update until this repo catches up; the rest of the plugins keeps working.
 - The ASCII wallpaper needs a picture the page is allowed to read: the default one and imgur links work; some sites don't allow it.

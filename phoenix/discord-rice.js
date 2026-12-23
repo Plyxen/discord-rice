@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.9.9
+// @version 0.10.0
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -44,7 +44,10 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.9.9";
+const PLUGIN_VERSION = "0.10.0";
+// The version of discord-rice.theme.css this plugin was made with. Sunbird updates the plugin by itself, and
+// has no way to update a theme file, so the plugin says when that one is behind.
+const THEME_VERSION = "0.10.0";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -178,6 +181,24 @@ function holds(/** @type {unknown} */ held, /** @type {number | string | boolean
 let via = "off";
 /** Why the theme file was not used, for the wallpaper tab. Empty when it was. */
 let whyOwn = "";
+
+/** Whether the theme file is older than the plugin expects. Its version is at the end of its description. */
+function themeFileBehind() {
+  try {
+    const theme = phoenix.themes?.list().find(entry => entry.id === THEME_FILE);
+    if (!theme) return false;
+    const found = /\((\d+)\.(\d+)\.(\d+)\)\s*$/.exec(theme.description ?? "");
+    if (!found) return true;
+    const wanted = THEME_VERSION.split(".").map(Number);
+    for (let part = 0; part < 3; part++) {
+      const difference = Number(found[part + 1]) - wanted[part];
+      if (difference) return difference < 0;
+    }
+  } catch {
+    // no themes folder to look in: nothing to say
+  }
+  return false;
+}
 
 /**
  * Shows the look through the theme file: sets the options that differ, then applies the file if it is not
@@ -1106,6 +1127,7 @@ function aboutText() {
   const shown = { file: "through the theme file", own: "by the plugin", off: "-" };
   const rows = [
     ["theme", options.on ? `discord-rice ${PLUGIN_VERSION}` : "off"],
+    ...(themeFileBehind() ? [["theme file", "older, run the installer again"]] : []),
     ["shown", shown[via]],
     ["client", "Discord Phoenix, through Sunbird"],
     ["wm", "tiled, no gaps"],
@@ -1713,6 +1735,12 @@ try {
   }
 } catch (error) {
   phoenix.log.info(`discord-rice: no Folder look row on this Sunbird: ${error}`);
+}
+
+// said once for each version of the theme file, when that is where the look comes from
+if ((via === "file" || whyOwn.includes("older one")) && themeFileBehind() && store.get("themeTold") !== THEME_VERSION) {
+  store.set("themeTold", THEME_VERSION);
+  phoenix.ui.toast("discord-rice was updated, but its theme file is an older one. run the installer again to get the new one");
 }
 
 // the first start with the plugin: show the window once, as the old rice does
