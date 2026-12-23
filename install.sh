@@ -5,9 +5,10 @@
 #   curl -fsSL https://raw.githubusercontent.com/Plyxen/discord-rice/main/install.sh | bash
 #   curl -fsSL https://raw.githubusercontent.com/Plyxen/discord-rice/main/install.sh | bash -s -- --plugins
 #
-# It first shows a list of everything it can install here, the theme and each plugin for each Discord mod it
-# finds, and you pick from it by number. Nothing is downloaded or changed before that. What isn't picked is
-# left as it is, never removed. With --theme-only, --plugins or --phoenix there is no list.
+# It first asks which Discord to set up (Sunbird, Vencord, BetterDiscord) and then shows what it can install for
+# that one, the theme and each plugin, to tick with the arrow keys and Space. Nothing is downloaded or changed
+# before that. What isn't picked is left as it is, never removed. A terminal that can't do arrow keys gets one
+# list to pick from by number. With --theme-only, --plugins or --phoenix nothing is asked.
 #
 # What it does with what you picked:
 #   1. Copies the theme into the themes folder of every mod it finds (Vencord, Vesktop, BetterDiscord).
@@ -18,13 +19,13 @@
 #      into it, builds it, and points Discord at the build with Vencord's own installer. That needs git
 #      and Node.js. If one is missing, the script offers to install it with your package manager (brew,
 #      apt, dnf or pacman), shows the command first, and runs it only if you say yes.
-#      Orion, in the same list, is somebody else's plugin (see --help).
+#      Orion, in the same menu, is somebody else's plugin (see --help).
 #   4. Discord Phoenix, if Sunbird is there (it comes before step 3): copies the Phoenix theme with its
 #      wallpaper and fonts, and the rice plugin, into Sunbird's folder. The wallpaper is drawn by Sunbird's
 #      own shader-background plugin; if that is missing, it can be downloaded from Sunbird's plugin
 #      registry, checked against the checksum listed there. Sunbird itself asks you before that plugin may
 #      run. This script does not install Sunbird.
-#      Also in the list: discord-quests (github.com/Plyxen/discord-quests), a quest board for Sunbird. Its
+#      Also in the menu: discord-quests (github.com/Plyxen/discord-quests), a quest board for Sunbird. Its
 #      newest release is downloaded from GitHub and checked against the checksum GitHub lists. Its
 #      automation stays off unless you tick that too (see --help).
 #
@@ -86,7 +87,7 @@ orion_dir=""
 orion_before="" # the commit Orion was at before this run updated it
 no_shader=0 # 1 when a Sunbird is left without shader-background
 new_vencord=0 # 1 when there is no mod yet and this run can bring Vencord
-chosen=0 # 1 when things were picked in the list, so nothing needs asking again
+chosen=0 # 1 when things were picked in the menu, so nothing needs asking again
 picks=" " # the keys of what is to be installed, each between spaces
 item_keys=() # the list: what can be installed here, each with its heading, its text and whether it is ticked
 item_groups=()
@@ -99,7 +100,7 @@ Usage: install.sh [options]
 
   --theme-only        the theme only, without asking about the plugins (BetterDiscord still gets
                       the updater plugin, so the theme keeps itself up to date)
-  --plugins           everything, the Vencord plugins included, without the list
+  --plugins           everything, the Vencord plugins included, without the menu
   --install-tools     with the plugins, install git and Node.js with your package manager without
                       asking, if they are missing
   --orion             with the plugins, also add Orion without asking (or update it). Orion
@@ -114,7 +115,7 @@ Usage: install.sh [options]
   --vencord-dir DIR   where the Vencord source is, or where to download it to
                       (default: the build that is already in use, otherwise ~/Vencord)
   --no-inject         build Vencord with the plugins, but don't point Discord at the build
-  --phoenix           only Discord Phoenix (through Sunbird) and nothing else, without the list, and
+  --phoenix           only Discord Phoenix (through Sunbird) and nothing else, without the menu, and
                       without quest automation. With --uninstall, removes only what is there
   --uninstall         remove what this script installed; Vencord, BetterDiscord, Sunbird and its
                       shader-background plugin stay
@@ -127,7 +128,25 @@ info() { printf '  %s\n' "$1"; }
 warn() { printf '  \033[33m! %s\033[0m\n' "$1"; }
 die() { printf '\033[31m%s\033[0m\n' "$1" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
-cleanup() { if [ -n "$tmp" ]; then rm -rf "$tmp"; fi; }
+cleanup() {
+    menu_off
+    if [ -n "$tmp" ]; then rm -rf "$tmp"; fi
+}
+
+# The menu needs the keys as they are pressed, unseen. The terminal's own settings are kept in $menu_tty while it
+# is on, and put back when it goes, also when the script is stopped in the middle.
+menu_tty=""
+menu_on() {
+    menu_tty="$(stty -g </dev/tty)"
+    stty -echo -icanon min 1 time 0 </dev/tty
+    printf '\033[?25l' >/dev/tty
+}
+menu_off() {
+    if [ -z "$menu_tty" ]; then return 0; fi
+    stty "$menu_tty" </dev/tty 2>/dev/null || true
+    printf '\033[?25h' >/dev/tty
+    menu_tty=""
+}
 trap cleanup EXIT
 
 while [ $# -gt 0 ]; do
@@ -1213,18 +1232,314 @@ list_items() {
 }
 orion_there=0
 
-# These are never ticked without being asked for by number.
+# These are never ticked without being asked for one by one.
 risky() { [ "$1" = orion ] || [ "$1" = phoenix:questauto ]; }
 
-# Shows the list and lets the ticks be changed by number. Sets $picked_how to "install", "quit", or "nobody"
-# when there is no terminal to ask on.
+# Whether ticking this one needs a warning and a yes first.
+needs_yes() { # its place in the list
+    if [ "${item_on[$1]}" = 1 ] || ! risky "${item_keys[$1]}"; then return 1; fi
+    [ "${item_keys[$1]}" != orion ] || [ "$orion_there" = 0 ]
+}
+
+switch_item() { # its place in the list
+    if ! needs_yes "$1"; then
+        item_on[$1]="$((!item_on[$1]))"
+    elif [ "${item_keys[$1]}" = orion ]; then
+        if ask_orion; then item_on[$1]=1; fi
+    else
+        if ask_quest_automation; then item_on[$1]=1; fi
+    fi
+}
+
+# Waits for a key and puts its name in $menu_key. Fails when the terminal is gone.
+menu_key=""
+read_key() {
+    local key="" wait=1
+    if [ "${BASH_VERSINFO[0]}" -ge 4 ]; then wait=0.1; fi # macOS has bash 3.2, which only waits whole seconds
+    menu_key=""
+    IFS= read -rsn1 key </dev/tty || return 1
+    case "$key" in
+        "" | $'\r') menu_key=enter ;;
+        " ") menu_key=space ;;
+        $'\177' | $'\b') menu_key=back ;;
+        a | A) menu_key=all ;;
+        n | N) menu_key=none ;;
+        q | Q) menu_key=quit ;;
+        $'\033')
+            # Esc by itself, or the start of an arrow key: ESC [ A or ESC O A
+            menu_key=back
+            IFS= read -rsn1 -t "$wait" key </dev/tty || return 0
+            menu_key=""
+            if [ "$key" != "[" ] && [ "$key" != O ]; then return 0; fi
+            while IFS= read -rsn1 -t "$wait" key </dev/tty; do
+                case "$key" in
+                    A) menu_key=up ;;
+                    B) menu_key=down ;;
+                    D) menu_key=back ;;
+                    H) menu_key=home ;;
+                    F) menu_key=end ;;
+                    [0-9\;]) continue ;;
+                esac
+                break
+            done
+            ;;
+    esac
+    return 0
+}
+
+# Adds text to the lines of the screen, broken where the window ends: the first line starts with $2, the others
+# are indented as far. $1 is the colour.
+menu_add() { # colour, start, text
+    local line="$2" word empty=1 indent
+    printf -v indent '%*s' "${#2}" ''
+    set -f
+    for word in $3; do
+        if [ "$empty" = 0 ] && [ "$((${#line} + 1 + ${#word}))" -gt "$menu_cols" ]; then
+            menu_lines+=($'\033['"$1m$line"$'\033[0m')
+            line="$indent"
+            empty=1
+        fi
+        if [ "$empty" = 0 ]; then line="$line "; fi
+        line="$line$word"
+        empty=0
+    done
+    set +f
+    menu_lines+=($'\033['"$1m$line"$'\033[0m')
+}
+
+# Puts the lines on screen, over the ones that are there. Without lines it wipes them.
+menu_height=0
+menu_draw() {
+    local out="" line
+    if [ "$menu_height" -gt 0 ]; then out=$'\033['"${menu_height}A"; fi
+    out="$out"$'\r\033[J'
+    for line in "${menu_lines[@]}"; do out="$out$line"$'\n'; done
+    printf '%s' "$out" >/dev/tty
+    menu_height="${#menu_lines[@]}"
+}
+menu_wipe() {
+    menu_lines=()
+    menu_draw
+}
+
+# One screen of the menu, from the rows in row_texts, row_groups (headings), row_on, row_dead (can't be picked) and
+# row_items (their place in the list, or nothing). Up and Down move, Space ticks. Puts "next" (Enter), "back",
+# "quit", "gone" (no terminal any more) or "small" (too few lines for it) in $menu_answer and the row the marker is
+# on in $menu_at.
+menu_answer=""
+menu_at=0
+show_menu() { # title, the row to start on, help lines
+    local title="$1" i start colour group headings=0 last size
+    menu_at="$2"
+    shift 2
+    menu_height=0
+    menu_answer=""
+    last="$((${#row_texts[@]} - 1))"
+    for i in "${!row_texts[@]}"; do
+        if [ "${row_groups[$i]}" != "${row_groups[0]}" ]; then headings=1; fi
+    done
+    while [ "${row_dead[$menu_at]}" = 1 ]; do menu_at="$(((menu_at + 1) % (last + 1)))"; done
+    while [ -z "$menu_answer" ]; do
+        size="$(stty size </dev/tty 2>/dev/null)" || size=""
+        menu_rows="${size% *}"
+        menu_cols="${size#* }"
+        # some terminals don't say, or say 0
+        if [ "${menu_rows:-0}" -lt 1 ]; then menu_rows=24; fi
+        if [ "${menu_cols:-0}" -lt 1 ]; then menu_cols=80; fi
+        menu_cols="$((menu_cols - 1))"
+        menu_lines=("")
+        menu_add 36 "> " "$title"
+        group=""
+        if [ "$headings" = 0 ]; then menu_lines+=(""); fi
+        for i in "${!row_texts[@]}"; do
+            if [ "$headings" = 1 ] && [ "${row_groups[$i]}" != "$group" ]; then
+                group="${row_groups[$i]}"
+                menu_lines+=("")
+                menu_add 1 "  " "$group"
+            fi
+            start="    "
+            colour=0
+            if [ "$i" = "$menu_at" ]; then
+                start="  > "
+                colour=36
+            fi
+            if [ "${row_dead[$i]}" = 1 ]; then
+                start="$start    "
+                colour=2
+            elif [ "${row_on[$i]}" = 1 ]; then
+                start="${start}[x] "
+            else
+                start="${start}[ ] "
+            fi
+            menu_add "$colour" "$start" "${row_texts[$i]}"
+        done
+        menu_lines+=("")
+        for i in "$@"; do menu_add 2 "  " "$i"; done
+        if [ "${#menu_lines[@]}" -ge "$menu_rows" ] || [ "$menu_cols" -lt 40 ]; then
+            menu_answer="small"
+            break
+        fi
+        menu_draw
+        if ! read_key; then
+            menu_answer="gone"
+            break
+        fi
+        case "$menu_key" in
+            up | down)
+                while :; do
+                    if [ "$menu_key" = up ]; then i=-1; else i=1; fi
+                    menu_at="$(((menu_at + i + last + 1) % (last + 1)))"
+                    if [ "${row_dead[$menu_at]}" = 0 ]; then break; fi
+                done
+                ;;
+            home) for ((i = last; i >= 0; i--)); do if [ "${row_dead[$i]}" = 0 ]; then menu_at="$i"; fi; done ;;
+            end) for i in "${!row_texts[@]}"; do if [ "${row_dead[$i]}" = 0 ]; then menu_at="$i"; fi; done ;;
+            enter) menu_answer="next" ;;
+            back) menu_answer="back" ;;
+            quit) menu_answer="quit" ;;
+            all | none)
+                for i in "${!row_texts[@]}"; do
+                    if [ "${row_dead[$i]}" = 1 ]; then continue; fi
+                    if [ "$menu_key" = none ]; then
+                        row_on[$i]=0
+                    elif [ -z "${row_items[$i]}" ] || ! risky "${item_keys[${row_items[$i]}]}"; then
+                        row_on[$i]=1
+                    fi
+                    if [ -n "${row_items[$i]}" ]; then item_on[${row_items[$i]}]="${row_on[$i]}"; fi
+                done
+                ;;
+            space)
+                i="${row_items[$menu_at]}"
+                if [ -z "$i" ]; then
+                    row_on[$menu_at]="$((!row_on[$menu_at]))"
+                elif needs_yes "$i"; then
+                    # the question takes the menu's place
+                    menu_wipe
+                    menu_off
+                    switch_item "$i"
+                    menu_on
+                    menu_height=0
+                else
+                    switch_item "$i"
+                fi
+                if [ -n "$i" ]; then row_on[$menu_at]="${item_on[$i]}"; fi
+                ;;
+        esac
+    done
+    menu_wipe
+}
+
+# Which Discord something in the list is for.
+section_of() { # key
+    case "$1" in
+        phoenix:*) printf phoenix ;;
+        bd:* | theme:BetterDiscord) printf bd ;;
+        *) printf vencord ;; # Vesktop too: it takes the same plugins
+    esac
+}
+
+# The menu: first which Discord, then a screen with what there is for each one picked. Sets $picked_how as
+# pick_items does, or to "small" when the terminal can't show it.
+pick_by_menu() {
+    local i s page=-1 at=0 names title enter all="A = all" section text pages=() of=()
+    local keys=(phoenix vencord bd) on=(0 0 0) dead=(1 1 1)
+    local texts=("Sunbird, for Discord Phoenix" "Vencord" "BetterDiscord")
+    local from=("github.com/sunbird-tools/sunbird" "vencord.dev" "betterdiscord.app")
+    picked_how="small"
+    if ! have stty || [ "${TERM:-dumb}" = dumb ]; then return 0; fi
+    for i in "${!item_keys[@]}"; do
+        section="$(section_of "${item_keys[$i]}")"
+        of+=("$section")
+        if risky "${item_keys[$i]}"; then all="A = all but the risky ones"; fi
+        if [ "${item_keys[$i]}" = theme:Vesktop ]; then texts[1]="Vencord and Vesktop"; fi
+        for s in 0 1 2; do
+            if [ "${keys[$s]}" != "$section" ]; then continue; fi
+            dead[$s]=0
+            # something risky is only on this early when an option asked for it
+            if risky "${item_keys[$i]}" && [ "${item_on[$i]}" = 1 ]; then on[$s]=1; fi
+        done
+    done
+    if [ "$new_vencord" = 1 ]; then
+        texts[1]="Vencord - not here yet, so it is downloaded and built from its source. That needs git and Node.js"
+    fi
+    for s in 0 1 2; do
+        if [ "${dead[$s]}" = 1 ]; then texts[$s]="${texts[$s]} - not on this computer. Get it from ${from[$s]} first"; fi
+    done
+
+    menu_on
+    # an Enter from pasting the command must not answer the menu
+    if [ "${BASH_VERSINFO[0]}" -ge 4 ]; then while IFS= read -rsn1 -t 0.05 text </dev/tty; do :; done; fi
+    while :; do
+        row_texts=()
+        row_groups=()
+        row_on=()
+        row_dead=()
+        row_items=()
+        if [ "$page" -lt 0 ]; then
+            row_texts=("${texts[@]}")
+            row_groups=("" "" "")
+            row_on=("${on[@]}")
+            row_dead=("${dead[@]}")
+            row_items=("" "" "")
+            show_menu "Which Discord do you want to set up?" "$at" "Up/Down = move, Enter = next, Q = quit" \
+                "More than one: tick them with Space first."
+            on=("${row_on[@]}")
+            at="$menu_at"
+            if [ "$menu_answer" = back ]; then menu_answer="quit"; fi
+            pages=()
+            for s in 0 1 2; do if [ "${on[$s]}" = 1 ]; then pages+=("$s"); fi; done
+            if [ "${#pages[@]}" -eq 0 ]; then pages=("$at"); fi
+        else
+            s="${pages[$page]}"
+            for i in "${!item_keys[@]}"; do
+                if [ "${of[$i]}" != "${keys[$s]}" ]; then continue; fi
+                row_texts+=("${item_texts[$i]}")
+                row_groups+=("${item_groups[$i]}")
+                row_on+=("${item_on[$i]}")
+                row_dead+=(0)
+                row_items+=("$i")
+            done
+            title="${texts[$s]}"
+            if [ "${#pages[@]}" -gt 1 ]; then title="$title ($((page + 1)) of ${#pages[@]})"; fi
+            enter="Enter = next"
+            if [ "$((page + 1))" -eq "${#pages[@]}" ]; then enter="Enter = install"; fi
+            show_menu "$title" 0 "Up/Down = move, Space = tick, $all, N = none" "$enter, Left = back, Q = quit" \
+                "What is not ticked is left as it is; nothing is removed."
+        fi
+        case "$menu_answer" in
+            next) page="$((page + 1))" ;;
+            back) page="$((page - 1))" ;;
+            *) break ;;
+        esac
+        if [ "$page" -ge "${#pages[@]}" ]; then break; fi
+    done
+    menu_off
+    case "$menu_answer" in
+        next) picked_how="install" ;;
+        gone) picked_how="nobody" ;;
+        *) picked_how="$menu_answer" ;;
+    esac
+    if [ "$picked_how" != install ]; then return 0; fi
+    for i in "${!item_keys[@]}"; do
+        section=0
+        for s in "${pages[@]}"; do if [ "${keys[$s]}" = "${of[$i]}" ]; then section=1; fi; done
+        if [ "$section" = 0 ]; then item_on[$i]=0; fi
+    done
+    for s in "${pages[@]}"; do
+        names=""
+        for i in "${!item_keys[@]}"; do
+            if [ "${of[$i]}" = "${keys[$s]}" ] && [ "${item_on[$i]}" = 1 ]; then names="$names, ${item_texts[$i]%%[:,]*}"; fi
+        done
+        if [ -n "$names" ]; then info "${texts[$s]}: ${names#, }"; fi
+    done
+}
+
+# Shows everything as one list and lets the ticks be changed by number, for a terminal that can't show the menu.
+# Sets $picked_how to "install", "quit", or "nobody" when there is no terminal to ask on.
 picked_how="install"
 pick_items() {
     local i group tick word answer all="a = everything"
-    if ! has_tty; then
-        picked_how="nobody"
-        return 0
-    fi
+    picked_how="install"
     for i in "${!item_keys[@]}"; do
         if risky "${item_keys[$i]}"; then all="a = everything but the risky ones"; fi
     done
@@ -1268,14 +1583,8 @@ pick_items() {
                     i="$((10#$word - 1))"
                     if [ "$i" -lt 0 ] || [ "$i" -ge "${#item_keys[@]}" ]; then
                         warn "'$word' is not in the list."
-                    elif [ "${item_on[$i]}" = 1 ]; then
-                        item_on[$i]=0
-                    elif [ "${item_keys[$i]}" = orion ] && [ "$orion_there" = 0 ]; then
-                        if ask_orion; then item_on[$i]=1; fi
-                    elif [ "${item_keys[$i]}" = phoenix:questauto ]; then
-                        if ask_quest_automation; then item_on[$i]=1; fi
                     else
-                        item_on[$i]=1
+                        switch_item "$i"
                     fi
                     ;;
             esac
@@ -1362,7 +1671,9 @@ if [ "$theme_only" = 0 ] && [ "$want_plugins" = 0 ] && [ "$phoenix_only" = 0 ]; 
         printf '\n'
         info "Found no Vencord, Vesktop, BetterDiscord or Sunbird here. This script can set Vencord up for you."
     fi
-    pick_items
+    picked_how="nobody"
+    if has_tty; then pick_by_menu; fi
+    if [ "$picked_how" = small ]; then pick_items; fi
     if [ "$picked_how" = install ]; then chosen=1; fi
 fi
 if [ "$picked_how" != quit ]; then

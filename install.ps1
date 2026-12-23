@@ -8,9 +8,10 @@
 
         irm https://raw.githubusercontent.com/Plyxen/discord-rice/main/install.ps1 | iex
 
-    It first shows a list of everything it can install here, the theme and each plugin for each Discord mod
-    it finds, and you pick from it by number. Nothing is downloaded or changed before that. What isn't
-    picked is left as it is, never removed. With -ThemeOnly, -Plugins or -Phoenix there is no list.
+    It first asks which Discord to set up (Sunbird, Vencord, BetterDiscord) and then shows what it can install
+    for that one, the theme and each plugin, to tick with the arrow keys and Space. Nothing is downloaded or
+    changed before that. What isn't picked is left as it is, never removed. A window that can't do arrow keys
+    gets one list to pick from by number. With -ThemeOnly, -Plugins or -Phoenix nothing is asked.
 
     What it does with what you picked:
       1. Copies the theme into the themes folder of every mod it finds (Vencord, Vesktop, BetterDiscord).
@@ -21,13 +22,13 @@
          folders into it, builds it, and points Discord at the build with Vencord's own installer.
          That needs Git and Node.js. If one is missing, the script offers to install it with winget, the
          installer that comes with Windows, and does so only if you say yes.
-         Orion, in the same list, is somebody else's plugin (see -Orion).
+         Orion, in the same menu, is somebody else's plugin (see -Orion).
       4. Discord Phoenix, if Sunbird is there (it comes before step 3): copies the Phoenix theme with its
          wallpaper and fonts, and the rice plugin, into Sunbird's folders. The wallpaper is drawn by
          Sunbird's own shader-background plugin; if that is missing, it can be downloaded from
          Sunbird's plugin registry, checked against the checksum listed there. Sunbird itself asks you
          before that plugin may run. This script does not install Sunbird.
-         Also in the list: discord-quests (github.com/Plyxen/discord-quests), a quest board for Sunbird. Its
+         Also in the menu: discord-quests (github.com/Plyxen/discord-quests), a quest board for Sunbird. Its
          newest release is downloaded from GitHub and checked against the checksum GitHub lists. Its
          automation stays off unless you tick that too (see -QuestAutomation).
 
@@ -39,7 +40,7 @@
     theme keeps itself up to date.
 
 .PARAMETER Plugins
-    Everything, step 3 included, without the list.
+    Everything, step 3 included, without the menu.
 
 .PARAMETER InstallTools
     With the plugins, install Git and Node.js with winget without asking, if they are missing.
@@ -64,7 +65,7 @@
     Build Vencord with the plugins, but don't point Discord at the build.
 
 .PARAMETER Phoenix
-    Only Discord Phoenix: step 4 and nothing else, without the list, and without quest automation. With -Uninstall,
+    Only Discord Phoenix: step 4 and nothing else, without the menu, and without quest automation. With -Uninstall,
     removes only what is in Sunbird's folders.
 
 .PARAMETER Uninstall
@@ -127,8 +128,9 @@ $VencordPlugins = [ordered]@{
     'codeBlockButton'     = 'CodeBlockButton: a code block button in the chat bar'
     'riceUpdater.desktop' = 'RiceUpdater: keeps the theme and the plugins up to date'
 }
+$RiskyPicks = @('orion', 'phoenix:questauto') # never ticked without being asked for one by one
 $Picks = @() # the keys of what is to be installed, from Get-Items
-$Chosen = $false # true when they were picked in the list, so nothing needs asking again
+$Chosen = $false # true when they were picked in the menu, so nothing needs asking again
 
 function Step([string]$Text) { Write-Host "`n> $Text" -ForegroundColor Cyan }
 function Info([string]$Text) { Write-Host "  $Text" }
@@ -799,7 +801,7 @@ function Get-Items($Homes, $Mods, [bool]$NewVencord) {
     $none = $ThemeOnly -or $Plugins -or $Phoenix # no list, so nothing here depends on what is there
     $items = New-Object System.Collections.ArrayList
     function Add-Item([string]$Key, [string]$Group, [string]$Text, [bool]$On) {
-        [void]$items.Add([pscustomobject]@{ Key = $Key; Group = $Group; Text = $Text; On = $On })
+        [void]$items.Add([pscustomobject]@{ Key = $Key; Group = $Group; Text = $Text; On = $On; Dead = $false })
     }
 
     if ($Homes) {
@@ -854,13 +856,194 @@ function Get-Items($Homes, $Mods, [bool]$NewVencord) {
     return $items
 }
 
-# Shows the list and lets the ticks be changed by number. Returns 'install', 'quit', or 'nobody' when there is
-# no keyboard to ask.
+# Whether ticking this needs a warning and a yes first.
+function Test-NeedsYes($Item) {
+    return -not $Item.On -and $Item.Key -in $RiskyPicks -and $Item.Text -notlike '*there already*'
+}
+
+function Switch-Item($Item) {
+    if (-not (Test-NeedsYes $Item)) { $Item.On = -not $Item.On }
+    elseif ($Item.Key -eq 'orion') { $Item.On = Ask-Orion }
+    else { $Item.On = Ask-QuestAutomation }
+}
+
+# Whether this window can show the menu: a real console with a keyboard. PowerShell ISE has neither.
+function Test-Menu {
+    try {
+        if ($Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { return $false }
+        [void][Console]::KeyAvailable
+        return [Console]::WindowWidth -ge 50
+    } catch { return $false }
+}
+
+# Text broken into lines that fit the window: the first starts with $Start, the others are indented as far.
+function Split-Line([string]$Start, [string]$Text, [int]$Width) {
+    $line = $Start
+    $empty = $true
+    foreach ($word in ($Text -split '\s+' | Where-Object { $_ })) {
+        if (-not $empty -and $line.Length + 1 + $word.Length -gt $Width) {
+            $line
+            $line = ' ' * $Start.Length
+            $empty = $true
+        }
+        if (-not $empty) { $line += ' ' }
+        $line += $word
+        $empty = $false
+    }
+    $line
+}
+
+# One screen of the menu. Rows have Text, On, Group (a heading, or nothing) and Dead (can't be picked). Up and
+# Down move, Space ticks. Returns 'next' (Enter), 'back', 'quit', or 'small' when the window has too few lines.
+# The row the marker is on is left in $MenuAt.
+$MenuAt = 0
+function Show-Menu([string]$Title, $Rows, [string[]]$Help, [int]$At = 0) {
+    $live = @(0..($Rows.Count - 1) | Where-Object { -not $Rows[$_].Dead })
+    $script:MenuAt = if ($live -contains $At) { $At } else { $live[0] }
+    $height = 0 # how many lines are on screen now
+    $width = 0
+    $write = {
+        param($Lines)
+        # over the lines that are there, and blanks over what is left of them
+        if ($height) { [Console]::SetCursorPosition(0, [Math]::Max(0, [Console]::CursorTop - $height)) }
+        foreach ($line in $Lines) { Write-Host $line.Text.PadRight($width) -ForegroundColor $line.Colour }
+        for ($i = $Lines.Count; $i -lt $height; $i++) { Write-Host (' ' * $width) }
+        if ($Lines.Count -lt $height) { [Console]::SetCursorPosition(0, [Console]::CursorTop - ($height - $Lines.Count)) }
+    }
+    # an Enter from pasting the command must not answer the menu
+    while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) }
+    try {
+        [Console]::CursorVisible = $false
+        while ($true) {
+            if ($width -and $width -ne [Console]::WindowWidth - 1) { $height = 0 } # resized: draw it anew below
+            $width = [Console]::WindowWidth - 1
+            $lines = New-Object System.Collections.ArrayList
+            $add = { param($Text, $Colour) foreach ($one in $Text) { [void]$lines.Add([pscustomobject]@{ Text = $one; Colour = $Colour }) } }
+            & $add '' Gray
+            & $add @(Split-Line '> ' $Title $width) Cyan
+            $group = $null
+            # the headings are only for a screen with more than one
+            $headings = @($Rows | ForEach-Object { $_.Group } | Select-Object -Unique).Count -gt 1
+            if (-not $headings) { & $add '' Gray }
+            for ($i = 0; $i -lt $Rows.Count; $i++) {
+                $row = $Rows[$i]
+                if ($headings -and $row.Group -ne $group) {
+                    $group = $row.Group
+                    & $add '' Gray
+                    & $add @(Split-Line '  ' $group $width) White
+                }
+                $start = if ($i -eq $MenuAt) { '  > ' } else { '    ' }
+                $start += if ($row.Dead) { '    ' } elseif ($row.On) { '[x] ' } else { '[ ] ' }
+                $colour = if ($row.Dead) { 'DarkGray' } elseif ($i -eq $MenuAt) { 'Cyan' } else { 'Gray' }
+                & $add @(Split-Line $start $row.Text $width) $colour
+            }
+            & $add '' Gray
+            foreach ($text in $Help) { & $add @(Split-Line '  ' $text $width) DarkGray }
+            if ($lines.Count -ge [Console]::WindowHeight) {
+                if ($height) { & $write @() }
+                return 'small'
+            }
+            & $write $lines
+            $height = $lines.Count
+
+            $place = [array]::IndexOf($live, $MenuAt)
+            $done = $null
+            switch ([Console]::ReadKey($true).Key) {
+                'UpArrow' { $script:MenuAt = $live[($place - 1 + $live.Count) % $live.Count] }
+                'DownArrow' { $script:MenuAt = $live[($place + 1) % $live.Count] }
+                'Home' { $script:MenuAt = $live[0] }
+                'End' { $script:MenuAt = $live[-1] }
+                'A' { foreach ($i in $live) { if ($Rows[$i].Key -notin $RiskyPicks) { $Rows[$i].On = $true } } }
+                'N' { foreach ($i in $live) { $Rows[$i].On = $false } }
+                'Enter' { $done = 'next' }
+                { $_ -in 'LeftArrow', 'Backspace', 'Escape' } { $done = 'back' }
+                'Q' { $done = 'quit' }
+                'Spacebar' {
+                    if (Test-NeedsYes $Rows[$MenuAt]) {
+                        # the question takes the menu's place
+                        & $write @()
+                        $height = 0
+                        [Console]::CursorVisible = $true
+                        Switch-Item $Rows[$MenuAt]
+                        [Console]::CursorVisible = $false
+                    } else {
+                        Switch-Item $Rows[$MenuAt]
+                    }
+                }
+            }
+            if ($done) {
+                & $write @()
+                return $done
+            }
+        }
+    } finally {
+        [Console]::CursorVisible = $true
+    }
+}
+
+# Which Discord something in the list is for.
+function Get-Section([string]$Key) {
+    if ($Key -like 'phoenix:*') { return 'phoenix' }
+    if ($Key -like 'bd:*' -or $Key -eq 'theme:BetterDiscord') { return 'bd' }
+    return 'vencord' # Vesktop too: it takes the same plugins
+}
+
+# The menu: first which Discord, then a screen with what there is for each one picked. Returns what
+# Select-Items does, or 'small' when the window has too few lines for it.
+function Select-ByMenu($Items, [bool]$NewVencord) {
+    $vencord = if ($NewVencord) { 'Vencord - not here yet, so it is downloaded and built from its source. That needs Git and Node.js' } elseif ($Items | Where-Object { $_.Key -eq 'theme:Vesktop' }) { 'Vencord and Vesktop' } else { 'Vencord' }
+    $sections = foreach ($section in @(
+            @('phoenix', 'Sunbird, for Discord Phoenix', 'github.com/sunbird-tools/sunbird'),
+            @('vencord', $vencord, 'vencord.dev'),
+            @('bd', 'BetterDiscord', 'betterdiscord.app'))) {
+        $has = @($Items | Where-Object { (Get-Section $_.Key) -eq $section[0] })
+        $text = $section[1]
+        if (-not $has) { $text = "$text - not on this PC. Get it from $($section[2]) first" }
+        # something risky is only on this early when an option asked for it
+        $on = [bool]($has | Where-Object { $_.On -and $_.Key -in $RiskyPicks })
+        [pscustomobject]@{ Key = $section[0]; Text = $text; On = $on; Group = $null; Dead = -not $has; Items = $has }
+    }
+    $all = if ($Items | Where-Object { $_.Key -in $RiskyPicks }) { 'A = all but the risky ones' } else { 'A = all' }
+    $pages = @()
+    $page = -1
+    $at = 0
+    while ($true) {
+        if ($page -lt 0) {
+            $answer = Show-Menu 'Which Discord do you want to set up?' $sections @(
+                'Up/Down = move, Enter = next, Q = quit',
+                'More than one: tick them with Space first.') $at
+            $at = $MenuAt
+            if ($answer -eq 'back') { $answer = 'quit' }
+            $pages = @($sections | Where-Object { $_.On })
+            if (-not $pages) { $pages = @($sections[$at]) }
+        } else {
+            $now = $pages[$page]
+            $title = $now.Text
+            if ($pages.Count -gt 1) { $title += " ($($page + 1) of $($pages.Count))" }
+            $enter = if ($page -eq $pages.Count - 1) { 'Enter = install' } else { 'Enter = next' }
+            $answer = Show-Menu $title $now.Items @(
+                "Up/Down = move, Space = tick, $all, N = none",
+                "$enter, Left = back, Q = quit",
+                'What is not ticked is left as it is; nothing is removed.')
+        }
+        if ($answer -in 'quit', 'small') { return $answer }
+        if ($answer -eq 'back') { $page--; continue }
+        $page++
+        if ($page -ge $pages.Count) { break }
+    }
+    foreach ($item in $Items) { if ((Get-Section $item.Key) -notin $pages.Key) { $item.On = $false } }
+    foreach ($now in $pages) {
+        $names = @($now.Items | Where-Object { $_.On } | ForEach-Object { ($_.Text -split '[:,]')[0] })
+        if ($names) { Info "$($now.Text): $($names -join ', ')" }
+    }
+    return 'install'
+}
+
+# Shows everything as one list and lets the ticks be changed by number, for a window that can't show the menu.
+# Returns 'install', 'quit', or 'nobody' when there is no keyboard to ask.
 function Select-Items($Items) {
-    $orionThere = [bool]($Items | Where-Object { $_.Key -eq 'orion' -and $_.Text -like '*there already*' })
-    $risky = @('orion', 'phoenix:questauto') # never ticked without being asked for by number
     $all = 'a = everything'
-    if ($Items | Where-Object { $_.Key -in $risky }) { $all = 'a = everything but the risky ones' }
+    if ($Items | Where-Object { $_.Key -in $RiskyPicks }) { $all = 'a = everything but the risky ones' }
     while ($true) {
         Step 'What do you want to install?'
         $group = $null
@@ -879,16 +1062,13 @@ function Select-Items($Items) {
         if (-not $words) { return 'install' }
         foreach ($word in $words) {
             if ($word -eq 'q') { return 'quit' }
-            if ($word -eq 'a') { foreach ($item in $Items) { if ($item.Key -notin $risky) { $item.On = $true } }; continue }
+            if ($word -eq 'a') { foreach ($item in $Items) { if ($item.Key -notin $RiskyPicks) { $item.On = $true } }; continue }
             if ($word -eq 'n') { foreach ($item in $Items) { $item.On = $false }; continue }
             if ($word -notmatch '^\d{1,3}$' -or [int]$word -lt 1 -or [int]$word -gt $Items.Count) {
                 Warn "'$word' is not in the list."
                 continue
             }
-            $item = $Items[[int]$word - 1]
-            if ($item.Key -eq 'orion' -and -not $item.On -and -not $orionThere) { $item.On = Ask-Orion }
-            elseif ($item.Key -eq 'phoenix:questauto' -and -not $item.On) { $item.On = Ask-QuestAutomation }
-            else { $item.On = -not $item.On }
+            Switch-Item $Items[[int]$word - 1]
         }
     }
 }
@@ -954,7 +1134,9 @@ try {
     $answer = 'install'
     if (-not ($ThemeOnly -or $Plugins -or $Phoenix)) {
         if ($newVencord) { Write-Host ''; Info 'Found no Vencord, Vesktop, BetterDiscord or Sunbird on this PC. This script can set Vencord up for you.' }
-        $answer = Select-Items $items
+        $answer = 'small'
+        if (Test-Menu) { $answer = Select-ByMenu $items $newVencord }
+        if ($answer -eq 'small') { $answer = Select-Items $items }
         $script:Chosen = $answer -eq 'install'
         if ($answer -eq 'nobody') {
             # nobody to say yes: only copy files into the mods that are there
