@@ -24,6 +24,9 @@
  * leaves every file either as it was or as the repo has it, never half written: the next check simply
  * carries on, and anything else it finds was changed by you.
  *
+ * A plugin whose folder isn't there was left out when installing, and stays out. Only one that is new in the
+ * repo comes in by itself.
+ *
  * Where Vencord's source can't be reached (a Flatpak Discord only sees the build folder), nothing can be
  * installed. The installer leaves a note next to the build saying which plugin files it was made from,
  * and that note is enough to tell that the repo has newer ones.
@@ -65,6 +68,8 @@ interface State {
     listing?: Listing;
     theme?: Unit;
     plugins?: Unit;
+    /** the plugin folders the repo had when the plugins were last up to date here */
+    knownPlugins?: string[];
     /** plugin files were written, and Vencord hasn't been rebuilt with them yet */
     pendingBuild?: boolean;
     /** the commit for which "files were changed on this PC" was already reported */
@@ -235,6 +240,17 @@ function plan(remoteId: string, remote: Shas, local: Shas, unit: Unit | undefine
     return result("updated", { write, remove, unit: { remote: remoteId, local: { ...remote } } });
 }
 
+const folderOf = (path: string) => path.split("/")[0];
+const folders = (files: Shas) => [...new Set(Object.keys(files).map(folderOf))];
+
+/**
+ * The repo's plugin files without the plugins that were left out here.
+ * @param known the plugins the repo had before: one that isn't there although it could have been was left out
+ */
+function withoutLeftOut(remote: Shas, here: string[], known: string[]): Shas {
+    return Object.fromEntries(Object.entries(remote).filter(([p]) => here.includes(folderOf(p)) || !known.includes(folderOf(p))));
+}
+
 async function existingShas(dir: string, paths: Iterable<string>) {
     const out: Shas = {};
     for (const p of new Set(paths)) {
@@ -283,8 +299,8 @@ async function builtSince(builtFile: string, dir: string, paths: string[]) {
     return written.every(at => at < built);
 }
 
-/** The plugin files a build was made from, as the installer noted them: one "id path" per line. */
-async function readNote(file: string): Promise<Shas | null> {
+/** What the installer noted about a build: the plugin files it was made from, one "id path" per line, and the plugins left out. */
+async function readNote(file: string): Promise<{ files: Shas; leftOut: string[]; } | null> {
     let text: string;
     try {
         text = await readFile(file, "utf8");
@@ -292,12 +308,14 @@ async function readNote(file: string): Promise<Shas | null> {
         return null;
     }
     const out: Shas = {};
+    const leftOut: string[] = [];
     for (const line of text.split(/\r?\n/)) {
+        if (line.startsWith("left-out ")) leftOut.push(line.slice("left-out ".length));
         const [, sha, path] = /^([0-9a-f]{40}) (.+)$/.exec(line) ?? [];
         // the same paths the listing keeps
         if (sha && path.split("/").length >= 2 && path.split("/").every(p => SAFE_PART.test(p))) out[path] = sha;
     }
-    return Object.keys(out).length ? out : null;
+    return Object.keys(out).length ? { files: out, leftOut } : null;
 }
 
 export async function sync(options: SyncOptions): Promise<SyncResult> {
@@ -338,8 +356,11 @@ export async function sync(options: SyncOptions): Promise<SyncResult> {
     // ---- the plugins
     let wrote = false;
     if (pluginsDir && listing.pluginsId && Object.keys(listing.plugins).length) {
-        const remote = listing.plugins;
-        const local = await existingShas(pluginsDir, [...Object.keys(remote), ...Object.keys(state.plugins?.local ?? {})]);
+        const local = await existingShas(pluginsDir, [...Object.keys(listing.plugins), ...Object.keys(state.plugins?.local ?? {})]);
+        // before the first look, everything the repo has now could have been installed. Older versions of this
+        // updater always kept all plugins and didn't note which
+        const known = state.knownPlugins ?? folders(state.plugins?.local ?? listing.plugins);
+        const remote = withoutLeftOut(listing.plugins, folders(local), known);
         const step = plan(listing.pluginsId, remote, local, state.plugins, apply, force);
         if (step.outcome === "updated") {
             // everything is fetched and checked before the first file is touched
@@ -359,16 +380,21 @@ export async function sync(options: SyncOptions): Promise<SyncResult> {
             state.pendingBuild = true;
             wrote = true;
         }
-        if (step.unit) state.plugins = step.unit;
+        if (step.unit) {
+            state.plugins = step.unit;
+            state.knownPlugins = folders(listing.plugins);
+        }
         result.plugins = step.outcome;
         result.pluginNames = [...new Set([...step.write, ...step.remove].map(p => p.split("/")[0]))];
         result.changedHere.push(...step.changedHere.map(p => `${PLUGIN_ROOT}/${p}`));
     } else if (!pluginsDir && listing.pluginsId && options.noteFile) {
         // the source can't be reached, so nothing is installed here; the installer's note says whether
         // the build is behind
-        const built = await readNote(options.noteFile);
-        if (built) {
-            const changed = [...new Set([...Object.keys(listing.plugins), ...Object.keys(built)])].filter(p => listing.plugins[p] !== built[p]);
+        const note = await readNote(options.noteFile);
+        if (note) {
+            const built = note.files;
+            const changed = [...new Set([...Object.keys(listing.plugins), ...Object.keys(built)])]
+                .filter(p => listing.plugins[p] !== built[p] && !note.leftOut.includes(folderOf(p)));
             result.plugins = changed.length ? "by-hand" : "current";
             result.pluginNames = [...new Set(changed.map(p => p.split("/")[0]))];
             if (changed.length) {

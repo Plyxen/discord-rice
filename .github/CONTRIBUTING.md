@@ -43,6 +43,7 @@ Discord's native app has its own files, in `phoenix/`, for [Sunbird](https://git
 ## Changing the installers
 
 - `install.ps1` and `install.sh` do the same thing. A change to one usually belongs in the other too.
+- A new plugin has to be added to the list at the top of both, or nobody can pick it. What is risky for somebody's account is never ticked by itself.
 - They have to stay safe to run twice, show a command before running anything as administrator, and never run something that was typed in or downloaded as a command.
 - Say what you ran it on. `install.ps1` is used for real on Windows. `install.sh` has run for real on one Linux PC with a Flatpak Discord; its `sudo` step and macOS have only been tried against stand-ins.
 

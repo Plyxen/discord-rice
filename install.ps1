@@ -8,21 +8,28 @@
 
         irm https://raw.githubusercontent.com/Plyxen/discord-rice/main/install.ps1 | iex
 
-    What it does, in this order:
+    It first shows a list of everything it can install here, the theme and each plugin for each Discord mod
+    it finds, and you pick from it by number. Nothing is downloaded or changed before that. What isn't
+    picked is left as it is, never removed. With -ThemeOnly, -Plugins or -Phoenix there is no list.
+
+    What it does with what you picked:
       1. Copies the theme into the themes folder of every mod it finds (Vencord, Vesktop, BetterDiscord).
       2. BetterDiscord: also copies its plugins (the settings window, folder looks, the code block button
          and the updater). They are single files, so there is nothing more to it.
-      3. Vencord, if you say yes: sets up the plugins. Vencord only takes extra plugins when it is built
+      3. The Vencord plugins: Vencord only takes extra plugins when it is built
          from its source, so this finds your source build or downloads one (git clone), copies the plugin
          folders into it, builds it, and points Discord at the build with Vencord's own installer.
          That needs Git and Node.js. If one is missing, the script offers to install it with winget, the
          installer that comes with Windows, and does so only if you say yes.
-         With the plugins it also asks about Orion, which is somebody else's plugin (see -Orion).
+         Orion, in the same list, is somebody else's plugin (see -Orion).
       4. Discord Phoenix, if Sunbird is there (it comes before step 3): copies the Phoenix theme with its
          wallpaper and fonts, and the rice plugin, into Sunbird's folders. The wallpaper is drawn by
-         Sunbird's own shader-background plugin; if that is missing, it offers to download it from
+         Sunbird's own shader-background plugin; if that is missing, it can be downloaded from
          Sunbird's plugin registry, checked against the checksum listed there. Sunbird itself asks you
          before that plugin may run. This script does not install Sunbird.
+         Also in the list: discord-quests (github.com/Plyxen/discord-quests), a quest board for Sunbird. Its
+         newest release is downloaded from GitHub and checked against the checksum GitHub lists. Its
+         automation stays off unless you tick that too (see -QuestAutomation).
 
     Run it again whenever you like: it replaces what it installed and leaves everything else alone. A
     theme file you edited yourself is kept next to the new one as .bak.
@@ -32,7 +39,7 @@
     theme keeps itself up to date.
 
 .PARAMETER Plugins
-    Also do step 3, without asking.
+    Everything, step 3 included, without the list.
 
 .PARAMETER InstallTools
     With the plugins, install Git and Node.js with winget without asking, if they are missing.
@@ -43,6 +50,12 @@
     of discord-rice: its newest code is downloaded from its own repo into the same Vencord build, and its
     README warns that Discord has been restricting accounts for quest automation since April 2026.
 
+.PARAMETER QuestAutomation
+    On Discord Phoenix, turn on discord-quests' Auto-accept, Auto-complete and Auto-claim without asking. They
+    take Orb quests and complete them without you playing or watching, by telling Discord that you did.
+    Discord has been restricting accounts for quest automation since April 2026. Discord has to be closed for
+    this, because Sunbird writes the same settings file while it runs.
+
 .PARAMETER VencordDir
     Where the Vencord source is, or where to download it to. Default: the build Discord already uses if
     there is one, otherwise a "Vencord" folder in your user folder.
@@ -51,7 +64,7 @@
     Build Vencord with the plugins, but don't point Discord at the build.
 
 .PARAMETER Phoenix
-    Only Discord Phoenix: step 4 and nothing else, without asking about shader-background. With -Uninstall,
+    Only Discord Phoenix: step 4 and nothing else, without the list, and without quest automation. With -Uninstall,
     removes only what is in Sunbird's folders.
 
 .PARAMETER Uninstall
@@ -71,6 +84,7 @@ param(
     [switch]$Plugins,
     [switch]$InstallTools,
     [switch]$Orion,
+    [switch]$QuestAutomation,
     [string]$VencordDir,
     [switch]$NoInject,
     [switch]$Phoenix,
@@ -95,6 +109,26 @@ $PhoenixPlugin = 'discord-rice.js'
 $PhoenixWallpaper = 'discord-rice-wallpaper.jpg'
 $ShaderPlugin = 'shader-background' # Sunbird's own plugin that draws a theme's wallpaper
 $SunbirdRegistry = 'https://plugins.sunbird.tools'
+$QuestsRepo = 'Plyxen/discord-quests' # the quest board for Sunbird
+$QuestsPlugin = 'discord-quests'
+$QuestSwitches = @('auto_accept', 'auto_complete', 'auto_claim')
+
+# The plugins as the list shows them, by their file (BetterDiscord) or folder (Vencord) in the repo. A new
+# plugin has to be added here and in install.sh.
+$BdPlugins = [ordered]@{
+    'DiscordRice'        = 'DiscordRice: the settings window'
+    'FolderPictures'     = 'FolderPictures: folder looks'
+    'CodeBlockButton'    = 'CodeBlockButton: a code block button in the chat bar'
+    'DiscordRiceUpdater' = 'DiscordRiceUpdater: keeps the theme and the plugins up to date'
+}
+$VencordPlugins = [ordered]@{
+    'discordRice'         = 'DiscordRice: the settings window'
+    'folderPictures'      = 'FolderPictures: folder looks'
+    'codeBlockButton'     = 'CodeBlockButton: a code block button in the chat bar'
+    'riceUpdater.desktop' = 'RiceUpdater: keeps the theme and the plugins up to date'
+}
+$Picks = @() # the keys of what is to be installed, from Get-Items
+$Chosen = $false # true when they were picked in the list, so nothing needs asking again
 
 function Step([string]$Text) { Write-Host "`n> $Text" -ForegroundColor Cyan }
 function Info([string]$Text) { Write-Host "  $Text" }
@@ -299,19 +333,22 @@ function Backup-Edited([string]$File, [string]$NewId, [string]$ModName, [string]
 }
 
 function Install-Theme([string]$Source, $Mods) {
+    if (-not ($Picks -match '^(theme|bd):')) { return }
     Step 'Theme'
     $newId = Get-GitId (Join-Path $Source $ThemeFile)
     foreach ($mod in $Mods) {
-        $themes = Join-Path $mod.Dir 'themes'
-        New-Item -ItemType Directory -Force -Path $themes | Out-Null
-        Backup-Edited (Join-Path $themes $ThemeFile) $newId $mod.Name
-        Copy-Item -Path (Join-Path $Source $ThemeFile) -Destination $themes -Force
-        Info "$($mod.Name): $themes"
+        if (Test-Picked "theme:$($mod.Name)") {
+            $themes = Join-Path $mod.Dir 'themes'
+            New-Item -ItemType Directory -Force -Path $themes | Out-Null
+            Backup-Edited (Join-Path $themes $ThemeFile) $newId $mod.Name
+            Copy-Item -Path (Join-Path $Source $ThemeFile) -Destination $themes -Force
+            Info "$($mod.Name): $themes"
+        }
         if ($mod.Name -eq 'BetterDiscord') {
             $plugins = Join-Path $mod.Dir 'plugins'
             New-Item -ItemType Directory -Force -Path $plugins | Out-Null
             foreach ($plugin in Get-ChildItem (Join-Path $Source 'betterdiscord') -Filter '*.plugin.js') {
-                if ($ThemeOnly -and $plugin.Name -ne $BdUpdater) { continue }
+                if (-not (Test-Picked "bd:$($plugin.BaseName -replace '\.plugin$', '')")) { continue }
                 Copy-Item -Path $plugin.FullName -Destination $plugins -Force
                 Info "$($mod.Name): plugin $($plugin.BaseName -replace '\.plugin$', '')"
             }
@@ -365,9 +402,107 @@ function Get-ShaderPlugin([string]$To) {
     }
 }
 
-# Sets $NoShader when a Sunbird is left without shader-background.
+# Downloads the newest release of discord-quests into $To, unless that is the one that is there. GitHub lists a
+# checksum for each file of a release, and a file that doesn't match it is not kept.
+function Get-QuestsPlugin([string]$To) {
+    $temp = "$To.download"
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $release = Invoke-RestMethod -UseBasicParsing -TimeoutSec 30 -Uri "https://api.github.com/repos/$QuestsRepo/releases/latest"
+        $asset = $release.assets | Where-Object { $_.name -eq "$QuestsPlugin.wasm" } | Select-Object -First 1
+        if (-not $asset -or $asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})$') { throw 'the release has no file with a checksum' }
+        $sum = $Matches[1]
+        if ((Test-Path $To) -and (Get-FileHash $To -Algorithm SHA256).Hash -eq $sum) {
+            Info "Sunbird: plugin $QuestsPlugin is the newest already ($($release.tag_name))"
+            return
+        }
+        Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 -Uri "https://github.com/$QuestsRepo/releases/download/$($release.tag_name)/$QuestsPlugin.wasm" -OutFile $temp
+        if ((Get-FileHash $temp -Algorithm SHA256).Hash -ne $sum) { throw 'the download does not match the checksum listed there' }
+        Move-Item $temp $To -Force
+        Info "Sunbird: plugin $QuestsPlugin $($release.tag_name), from github.com/$QuestsRepo"
+    } catch {
+        Remove-Item $temp -Force -ErrorAction SilentlyContinue
+        Warn "$QuestsPlugin could not be downloaded from github.com/$QuestsRepo ($($_.Exception.Message))."
+    }
+}
+
+function Ask-QuestAutomation {
+    Write-Host ''
+    Info "This turns on Auto-accept, Auto-complete and Auto-claim in $($QuestsPlugin): it takes Orb quests and"
+    Info 'completes them without you playing or watching, by telling Discord that you did.'
+    Warn 'Discord has been restricting accounts for quest automation since April 2026. The risk is yours.'
+    return (Ask '  Turn it on?')
+}
+
+function Test-PhoenixRunning {
+    return [bool](Get-Process -Name 'Discord*' -ErrorAction SilentlyContinue | Where-Object { $_.Path -match '\\DiscordPhoenix\\|\\phoenix-\d' })
+}
+
+# The text of Sunbird's plugins.json with the quest switches on. Only that spot is changed, so everything
+# else in the file stays as Sunbird wrote it. The name with a colon is only ever its entry under "settings".
+function Get-QuestSettings([string]$Text) {
+    $entry = [regex]::Match($Text, "`"$QuestsPlugin`"\s*:\s*\{([^{}]*)\}")
+    if ($entry.Success) {
+        $body = $entry.Groups[1]
+        $new = $body.Value
+        foreach ($key in $QuestSwitches) {
+            $switch = [regex]"(`"$key`"\s*:\s*)(true|false)"
+            if ($switch.IsMatch($new)) { $new = $switch.Replace($new, '${1}true') }
+            elseif ($new.Trim()) { $new = "$new,`"$key`":true" }
+            else { $new = "`"$key`":true" }
+        }
+        return $Text.Substring(0, $body.Index) + $new + $Text.Substring($body.Index + $body.Length)
+    }
+    $new = "`"$QuestsPlugin`":{" + (($QuestSwitches | ForEach-Object { "`"$_`":true" }) -join ',') + '}'
+    $open = [regex]::Match($Text, '"settings"\s*:\s*\{')
+    if (-not $open.Success) {
+        $open = [regex]::Match($Text, '^\s*\{')
+        $new = "`"settings`":{$new}"
+    }
+    if (-not $open.Success) { throw 'it is not what was expected' }
+    $rest = $Text.Substring($open.Index + $open.Length)
+    if ($rest -notmatch '^\s*\}') { $new += ',' }
+    return $Text.Substring(0, $open.Index + $open.Length) + $new + $rest
+}
+
+function Enable-QuestAutomation($Homes) {
+    if (Test-PhoenixRunning) {
+        Warn 'Discord is running, and would undo this. Quit it first: right-click its icon next to the clock > Quit Discord.'
+        try { Read-Host '  Press Enter when it is closed' | Out-Null } catch { }
+    }
+    $done = $false
+    $problem = 'Discord is still running'
+    if (-not (Test-PhoenixRunning)) {
+        foreach ($sunbird in $Homes) {
+            $file = Join-Path $sunbird 'plugins.json'
+            if (-not (Test-Path (Join-Path $sunbird "plugins\$QuestsPlugin.wasm"))) { $problem = 'the plugin is not there'; continue }
+            if (-not (Test-Path $file)) { $problem = 'Sunbird has not run yet, so it has no settings'; continue }
+            try {
+                $text = Get-QuestSettings ([IO.File]::ReadAllText($file))
+                $now = ($text | ConvertFrom-Json).settings.$QuestsPlugin
+                foreach ($key in $QuestSwitches) { if ($now.$key -ne $true) { throw 'it is not what was expected' } }
+                [IO.File]::WriteAllText("$file.rice-new", $text, (New-Object Text.UTF8Encoding $false))
+                Move-Item "$file.rice-new" $file -Force
+                $done = $true
+            } catch {
+                $problem = "plugins.json could not be changed: $($_.Exception.Message)"
+            }
+        }
+    }
+    if ($done) {
+        Info "Sunbird: $QuestsPlugin accepts, completes and claims Orb quests by itself from now on"
+    } else {
+        Warn "The quest automation was not turned on ($problem)."
+        Info 'Turn it on yourself under Settings > Sunbird > Plugins > Discord Quests.'
+    }
+}
+
+# Sets $NoShader when a Sunbird is left without shader-background, and $HasPhoenixPlugin when the rice plugin
+# is in one.
 function Install-Phoenix([string]$Source, $Homes) {
     $script:NoShader = $false
+    $script:HasPhoenixPlugin = $false
+    if (-not ($Picks -like 'phoenix:*')) { return }
     Step 'Discord Phoenix (Sunbird)'
     $from = Join-Path $Source 'phoenix'
     $wanted = $null
@@ -376,35 +511,36 @@ function Install-Phoenix([string]$Source, $Homes) {
         $plugins = Join-Path $sunbird 'plugins'
         New-Item -ItemType Directory -Force -Path (Join-Path $themes 'fonts'), $plugins | Out-Null
 
-        # the fonts and the picture first: Sunbird rereads the theme file as soon as it changes
-        foreach ($font in Get-ChildItem (Join-Path $from 'fonts') -Filter '*.ttf') {
-            Copy-IfNew $font.FullName (Join-Path $themes "fonts\$($font.Name)")
+        if (Test-Picked 'phoenix:theme') {
+            # the fonts and the picture first: Sunbird rereads the theme file as soon as it changes
+            foreach ($font in Get-ChildItem (Join-Path $from 'fonts') -Filter '*.ttf') {
+                Copy-IfNew $font.FullName (Join-Path $themes "fonts\$($font.Name)")
+            }
+            $wallpaper = Join-Path $themes $PhoenixWallpaper
+            if (-not (Test-Path $wallpaper)) {
+                Copy-Item -Path (Join-Path $from $PhoenixWallpaper) -Destination $wallpaper
+            } elseif ((Get-FileHash $wallpaper).Hash -ne (Get-FileHash (Join-Path $from $PhoenixWallpaper)).Hash) {
+                Info "Sunbird: $PhoenixWallpaper is a picture of your own and stays."
+            }
+            $theme = Join-Path $from $ThemeFile
+            Backup-Edited (Join-Path $themes $ThemeFile) (Get-GitId $theme) 'Sunbird'
+            Copy-Item -Path $theme -Destination $themes -Force
+            Info "Sunbird: $themes"
         }
-        $wallpaper = Join-Path $themes $PhoenixWallpaper
-        if (-not (Test-Path $wallpaper)) {
-            Copy-Item -Path (Join-Path $from $PhoenixWallpaper) -Destination $wallpaper
-        } elseif ((Get-FileHash $wallpaper).Hash -ne (Get-FileHash (Join-Path $from $PhoenixWallpaper)).Hash) {
-            Info "Sunbird: $PhoenixWallpaper is a picture of your own and stays."
+        if (Test-Picked 'phoenix:plugin') {
+            $plugin = Join-Path $from $PhoenixPlugin
+            Backup-Edited (Join-Path $plugins $PhoenixPlugin) (Get-GitId $plugin) 'Sunbird' 'plugin'
+            Copy-Item -Path $plugin -Destination $plugins -Force
+            Info 'Sunbird: plugin discord-rice'
         }
-        $theme = Join-Path $from $ThemeFile
-        Backup-Edited (Join-Path $themes $ThemeFile) (Get-GitId $theme) 'Sunbird'
-        Copy-Item -Path $theme -Destination $themes -Force
-        Info "Sunbird: $themes"
-        if ($ThemeOnly) {
-            if (-not (Test-Path (Join-Path $plugins "$ShaderPlugin.wasm"))) { $script:NoShader = $true }
-            continue
-        }
-
-        $plugin = Join-Path $from $PhoenixPlugin
-        Backup-Edited (Join-Path $plugins $PhoenixPlugin) (Get-GitId $plugin) 'Sunbird' 'plugin'
-        Copy-Item -Path $plugin -Destination $plugins -Force
-        Info 'Sunbird: plugin discord-rice'
+        if (Test-Path (Join-Path $plugins $PhoenixPlugin)) { $script:HasPhoenixPlugin = $true }
+        if (Test-Picked 'phoenix:quests') { Get-QuestsPlugin (Join-Path $plugins "$QuestsPlugin.wasm") }
 
         $shader = Join-Path $plugins "$ShaderPlugin.wasm"
         if (Test-Path $shader) { continue } # Sunbird keeps it up to date itself
         if ($null -eq $wanted) {
-            $wanted = [bool]$Phoenix
-            if (-not $wanted) {
+            $wanted = Test-Picked 'phoenix:shader'
+            if (-not $wanted -and -not $Chosen -and -not $ThemeOnly) {
                 Info "The wallpaper is drawn by $ShaderPlugin, a plugin of Sunbird's own, which isn't there yet."
                 Info "It runs native code in Discord; Sunbird asks you about that itself when Discord starts."
                 $wanted = Ask '  Download it from Sunbird''s plugin registry?' $true
@@ -412,11 +548,13 @@ function Install-Phoenix([string]$Source, $Homes) {
         }
         if (-not $wanted -or -not (Get-ShaderPlugin $shader)) { $script:NoShader = $true }
     }
+    if (Test-Picked 'phoenix:questauto') { Enable-QuestAutomation $Homes }
 }
 
 function Show-PhoenixHelp {
+    if (-not ($Picks -like 'phoenix:*')) { return }
     Info 'Discord Phoenix: quit Discord (from the icon next to the clock too) and start it through Sunbird.'
-    if ($ThemeOnly) {
+    if (-not $script:HasPhoenixPlugin) {
         Info 'Then turn on discord-rice under Settings > Sunbird > Themes.'
     } else {
         Info 'The look is on by itself; the discord-rice button in the channel header opens the settings.'
@@ -433,7 +571,7 @@ function Show-PhoenixHelp {
 function Uninstall-Phoenix([string]$Source, $Homes) {
     foreach ($sunbird in $Homes) {
         $themes = Join-Path $sunbird 'themes'
-        $files = @("themes\$ThemeFile", "themes\$ThemeFile.bak", "plugins\$PhoenixPlugin", "plugins\$PhoenixPlugin.bak", 'storage\discord-rice.json')
+        $files = @("themes\$ThemeFile", "themes\$ThemeFile.bak", "plugins\$PhoenixPlugin", "plugins\$PhoenixPlugin.bak", "plugins\$QuestsPlugin.wasm", 'storage\discord-rice.json')
         $files += Get-ChildItem (Join-Path $Source 'phoenix\fonts') -Filter '*.ttf' | ForEach-Object { "themes\fonts\$($_.Name)" }
         $wallpaper = Join-Path $themes $PhoenixWallpaper
         if (Test-Path $wallpaper) {
@@ -546,15 +684,12 @@ function Install-Plugins([string]$Source) {
     }
 
     $inUse = Find-VencordInUse
-    $dir = $VencordDir
-    if (-not $dir) { $dir = $inUse }
-    if (-not $dir) { $dir = Join-Path $HOME 'Vencord' }
-    $dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($dir)
+    $dir = Get-VencordDir $inUse
     $userplugins = Join-Path $dir 'src\userplugins'
 
     # asked now, before the slow part, so the rest can run unattended
-    $wantOrion = [bool]$Orion
-    if (-not $wantOrion -and -not (Find-Orion $userplugins)) { $wantOrion = Ask-Orion }
+    $wantOrion = $Orion -or (Test-Picked 'orion')
+    if (-not $wantOrion -and -not $Chosen -and -not (Find-Orion $userplugins)) { $wantOrion = Ask-Orion }
 
     if (Test-VencordSource $dir) {
         Info "Vencord source: $dir"
@@ -585,6 +720,7 @@ function Install-Plugins([string]$Source) {
 
     New-Item -ItemType Directory -Force -Path $userplugins | Out-Null
     foreach ($plugin in Get-ChildItem (Join-Path $Source 'vencord-plugins') -Directory) {
+        if (-not (Test-Picked "vencord:$($plugin.Name)")) { continue }
         $target = Join-Path $userplugins $plugin.Name
         if (Test-Path $target) { Remove-Item $target -Recurse -Force }
         Copy-Item -Path $plugin.FullName -Destination $target -Recurse
@@ -646,6 +782,117 @@ function Install-Plugins([string]$Source) {
     $script:BuiltDir = $dir
 }
 
+# The folder of the Vencord source: the one asked for, the one in use, or where a new one goes.
+function Get-VencordDir([string]$InUse) {
+    $dir = $VencordDir
+    if (-not $dir) { $dir = $InUse }
+    if (-not $dir) { $dir = Join-Path $HOME 'Vencord' }
+    return $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($dir)
+}
+
+function Test-Picked([string]$Key) { return $script:Picks -contains $Key }
+
+# Everything that can be installed on this PC, with what is ticked to begin with. Where some of the rice is
+# there already, that is what is there, so just pressing Enter updates it and brings nothing back that was
+# left out. -ThemeOnly, -Plugins and -Phoenix say what is ticked themselves.
+function Get-Items($Homes, $Mods, [bool]$NewVencord) {
+    $none = $ThemeOnly -or $Plugins -or $Phoenix # no list, so nothing here depends on what is there
+    $items = New-Object System.Collections.ArrayList
+    function Add-Item([string]$Key, [string]$Group, [string]$Text, [bool]$On) {
+        [void]$items.Add([pscustomobject]@{ Key = $Key; Group = $Group; Text = $Text; On = $On })
+    }
+
+    if ($Homes) {
+        $group = 'Discord Phoenix (Sunbird)'
+        $theme = [bool]($Homes | Where-Object { Test-Path (Join-Path $_ "themes\$ThemeFile") })
+        $plugin = [bool]($Homes | Where-Object { Test-Path (Join-Path $_ "plugins\$PhoenixPlugin") })
+        $first = $none -or -not ($theme -or $plugin)
+        Add-Item 'phoenix:theme' $group 'Theme, with its wallpaper and fonts' ($first -or $theme)
+        Add-Item 'phoenix:plugin' $group 'discord-rice plugin: applies the look, and the settings window' (($first -or $plugin) -and -not $ThemeOnly)
+        if ($Homes | Where-Object { -not (Test-Path (Join-Path $_ "plugins\$ShaderPlugin.wasm")) }) {
+            $on = if ($none) { $Phoenix -and -not $ThemeOnly } else { $first }
+            Add-Item 'phoenix:shader' $group "$($ShaderPlugin): draws the wallpaper. Sunbird's own plugin, from its registry; it runs`n          native code in Discord, and Sunbird asks you about that itself" $on
+        }
+        $quests = [bool]($Homes | Where-Object { Test-Path (Join-Path $_ "plugins\$QuestsPlugin.wasm") })
+        Add-Item 'phoenix:quests' $group "$($QuestsPlugin): a quest board, opens with /quests" (($first -or $quests) -and -not $ThemeOnly)
+        Add-Item 'phoenix:questauto' $group "$QuestsPlugin with its automation on: accepts, completes and claims Orb quests by`n          itself. Risky for your account" ($QuestAutomation -and -not $ThemeOnly)
+    }
+
+    # the rice's plugins without the theme file: the theme was left out, or comes by the online link
+    $userplugins = Join-Path (Get-VencordDir (Find-VencordInUse)) 'src\userplugins'
+    $built = -not $none -and [bool]($VencordPlugins.Keys | Where-Object { Test-Path (Join-Path $userplugins $_) })
+    foreach ($mod in $Mods) {
+        $theme = Test-Path (Join-Path $mod.Dir "themes\$ThemeFile")
+        if ($mod.Name -ne 'BetterDiscord') {
+            Add-Item "theme:$($mod.Name)" $mod.Name 'Theme' ($theme -or -not $built)
+            continue
+        }
+        $there = @($BdPlugins.Keys | Where-Object { Test-Path (Join-Path $mod.Dir "plugins\$_.plugin.js") })
+        $first = $none -or -not ($theme -or $there)
+        Add-Item 'theme:BetterDiscord' $mod.Name 'Theme' ($first -or $theme)
+        foreach ($name in $BdPlugins.Keys) {
+            $on = ($first -or $there -contains $name) -and (-not $ThemeOnly -or "$name.plugin.js" -eq $BdUpdater)
+            Add-Item "bd:$name" $mod.Name $BdPlugins[$name] $on
+        }
+    }
+
+    if ($Phoenix -or $ThemeOnly) { return $items }
+    if ($NewVencord) {
+        $group = "Vencord (not here yet: it is downloaded and built from its source, which needs Git and Node.js)"
+        Add-Item 'theme:Vencord' $group 'Vencord itself, with the theme' $true
+    } elseif ($Plugins -or ($Mods | Where-Object { $_.Name -ne 'BetterDiscord' })) {
+        $group = 'Vencord plugins (Vencord is built from its source for these, which needs Git and Node.js)'
+    } else {
+        return $items
+    }
+    foreach ($name in $VencordPlugins.Keys) {
+        Add-Item "vencord:$name" $group $VencordPlugins[$name] ($Plugins -or $NewVencord -or (Test-Path (Join-Path $userplugins $name)))
+    }
+    $text = "Orion: somebody else's plugin, completes Discord Quests by itself. Risky for your account"
+    if (Find-Orion $userplugins) { $text = "Orion, somebody else's plugin, is there already: update it" }
+    Add-Item 'orion' $group $text ([bool]$Orion)
+    return $items
+}
+
+# Shows the list and lets the ticks be changed by number. Returns 'install', 'quit', or 'nobody' when there is
+# no keyboard to ask.
+function Select-Items($Items) {
+    $orionThere = [bool]($Items | Where-Object { $_.Key -eq 'orion' -and $_.Text -like '*there already*' })
+    $risky = @('orion', 'phoenix:questauto') # never ticked without being asked for by number
+    $all = 'a = everything'
+    if ($Items | Where-Object { $_.Key -in $risky }) { $all = 'a = everything but the risky ones' }
+    while ($true) {
+        Step 'What do you want to install?'
+        $group = $null
+        for ($i = 0; $i -lt $Items.Count; $i++) {
+            $item = $Items[$i]
+            if ($item.Group -ne $group) { $group = $item.Group; Write-Host "`n  $group" -ForegroundColor White }
+            $tick = if ($item.On) { 'x' } else { ' ' }
+            Write-Host ('  {0,3}  [{1}] {2}' -f ($i + 1), $tick, $item.Text)
+        }
+        Write-Host ''
+        Info 'What is not ticked is left as it is; nothing is removed.'
+        Info "Type numbers to tick or untick (like 2 4), $all, n = nothing, q = quit."
+        try { $answer = Read-Host '  Press Enter to install what is ticked' } catch { return 'nobody' }
+        if ($null -eq $answer) { return 'nobody' }
+        $words = @($answer.Trim().ToLowerInvariant() -split '[\s,;]+' | Where-Object { $_ })
+        if (-not $words) { return 'install' }
+        foreach ($word in $words) {
+            if ($word -eq 'q') { return 'quit' }
+            if ($word -eq 'a') { foreach ($item in $Items) { if ($item.Key -notin $risky) { $item.On = $true } }; continue }
+            if ($word -eq 'n') { foreach ($item in $Items) { $item.On = $false }; continue }
+            if ($word -notmatch '^\d{1,3}$' -or [int]$word -lt 1 -or [int]$word -gt $Items.Count) {
+                Warn "'$word' is not in the list."
+                continue
+            }
+            $item = $Items[[int]$word - 1]
+            if ($item.Key -eq 'orion' -and -not $item.On -and -not $orionThere) { $item.On = Ask-Orion }
+            elseif ($item.Key -eq 'phoenix:questauto' -and -not $item.On) { $item.On = Ask-QuestAutomation }
+            else { $item.On = -not $item.On }
+        }
+    }
+}
+
 function Uninstall-All([string]$Source) {
     Step 'Removing discord-rice'
     Uninstall-Phoenix $Source @(Get-SunbirdHomes)
@@ -685,93 +932,94 @@ function Uninstall-All([string]$Source) {
 
 try {
     Write-Host 'discord-rice installer' -ForegroundColor White
-    $source = Get-Source
-
     if ($Uninstall) {
-        Uninstall-All $source
+        Uninstall-All (Get-Source)
         return
     }
 
     $sunbirds = @(Get-SunbirdHomes)
-    if ($sunbirds) { Install-Phoenix $source $sunbirds }
-    if ($Phoenix) {
-        if (-not $sunbirds) {
-            Warn 'Found no Sunbird on this PC, so nothing was installed.'
-            Info 'Install it first (https://github.com/sunbird-tools/sunbird#install), start Discord through it once,'
-            Info 'and run this again.'
-            return
-        }
-        Step 'Done'
-        Show-PhoenixHelp
+    if ($Phoenix -and -not $sunbirds) {
+        Warn 'Found no Sunbird on this PC, so nothing was installed.'
+        Info 'Install it first (https://github.com/sunbird-tools/sunbird#install), start Discord through it once,'
+        Info 'and run this again.'
         return
+    }
+    $mods = @()
+    if (-not $Phoenix) { $mods = @(Get-Mods) }
+    # Plain Discord with no mod yet: this script can bring Vencord itself, as the build the plugins need. Not
+    # where there is Sunbird, unless asked for: Vencord doesn't load in Phoenix
+    $newVencord = -not $mods -and -not $Phoenix -and -not $ThemeOnly -and ($Plugins -or -not $sunbirds)
+
+    $items = @(Get-Items $sunbirds $mods $newVencord)
+    $answer = 'install'
+    if (-not ($ThemeOnly -or $Plugins -or $Phoenix)) {
+        if ($newVencord) { Write-Host ''; Info 'Found no Vencord, Vesktop, BetterDiscord or Sunbird on this PC. This script can set Vencord up for you.' }
+        $answer = Select-Items $items
+        $script:Chosen = $answer -eq 'install'
+        if ($answer -eq 'nobody') {
+            # nobody to say yes: only copy files into the mods that are there
+            foreach ($item in $items) {
+                if ($newVencord -or $item.Key -like 'vencord:*' -or $item.Key -in @('orion', 'phoenix:shader', 'phoenix:quests')) { $item.On = $false }
+            }
+        }
+    }
+    if ($answer -ne 'quit') { $script:Picks = @($items | Where-Object { $_.On } | ForEach-Object { $_.Key }) }
+    if (-not $Picks) {
+        Write-Host ''
+        Warn 'Nothing was installed.'
+        if (-not $mods -and -not $sunbirds) {
+            Info 'There is no Vencord, Vesktop or BetterDiscord here to put the theme in.'
+            Info 'To set up Vencord with the theme and the plugins without being asked anything, run:'
+            Info "  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/$Repo/main/install.ps1))) -Plugins -InstallTools"
+            Info 'Or install a mod yourself first (https://vencord.dev or https://betterdiscord.app) and run this again.'
+            Info 'For Discord Phoenix that mod is Sunbird: https://github.com/sunbird-tools/sunbird#install'
+        }
+        return
+    }
+    if ((Test-Picked 'phoenix:plugin') -and -not (Test-Picked 'phoenix:theme') -and
+        ($sunbirds | Where-Object { -not (Test-Path (Join-Path $_ "themes\$ThemeFile")) })) {
+        Info 'The Phoenix plugin shows its look through the theme file, so that comes with it.'
+        $script:Picks += 'phoenix:theme'
     }
 
-    $mods = @(Get-Mods)
-    $wantPlugins = [bool]$Plugins
-    if ($sunbirds -and -not $mods -and -not $wantPlugins) {
-        # Phoenix only: no reason to bring up Vencord, which doesn't load in it
-        Step 'Done'
-        Show-PhoenixHelp
-        return
-    }
-    if (-not $mods -and -not $wantPlugins -and -not $ThemeOnly) {
-        # plain Discord with no mod yet: this script can bring Vencord itself, as the build the plugins need
-        Info 'Found no Vencord, Vesktop or BetterDiscord on this PC.'
-        Info 'This script can set Vencord up for you: built from its source, with the discord-rice plugins in it.'
-        Info 'That needs Git and Node.js, which it offers to install if they are missing.'
-        $wantPlugins = Ask '  Set up Vencord with the theme and the plugins now?' $true
-    }
-    if (-not $mods -and -not $wantPlugins) {
-        Warn 'Nothing was installed: there is no Vencord, Vesktop or BetterDiscord here to put the theme in.'
-        Info 'To set up Vencord with the theme and the plugins without being asked anything, run:'
-        Info "  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/$Repo/main/install.ps1))) -Plugins -InstallTools"
-        Info 'Or install a mod yourself first (https://vencord.dev or https://betterdiscord.app) and run this again.'
-        Info 'For Discord Phoenix that mod is Sunbird: https://github.com/sunbird-tools/sunbird#install'
-        return
-    }
-    $noModAtStart = -not $mods
-    if (-not $mods) {
+    if ((Test-Picked 'phoenix:questauto') -and -not (Test-Picked 'phoenix:quests')) { $script:Picks += 'phoenix:quests' }
+
+    $source = Get-Source
+    if ($sunbirds) { Install-Phoenix $source $sunbirds }
+    if ($newVencord) {
         # Vencord is about to be set up from source; its data folder is where the theme goes
         $mods = @([pscustomobject]@{ Name = 'Vencord'; Dir = (Join-Path $env:APPDATA 'Vencord') })
     }
-    Info ('Found: ' + (($mods | ForEach-Object { $_.Name }) -join ', '))
-
     Install-Theme $source $mods
-
-    $forVencord = [bool]($mods | Where-Object { $_.Name -ne 'BetterDiscord' })
-    if ($forVencord -and -not $ThemeOnly -and -not $wantPlugins) {
-        Write-Host ''
-        Info 'The plugins (settings window, folder looks, code block button, updater) are for Vencord.'
-        Info 'They need Vencord built from its source, which this script can set up (needs Git and Node.js).'
-        $wantPlugins = Ask '  Set up the plugins too?'
-    }
-    if ($wantPlugins -and -not $ThemeOnly) { Install-Plugins $source }
+    if ($newVencord -or (Test-Picked 'orion') -or ($Picks -like 'vencord:*')) { Install-Plugins $source }
     $vencord = $script:BuiltDir
 
     Step 'Done'
     if ($vencord) {
         Info 'Fully restart Discord (quit it from the icon next to the clock, then start it again).'
-        Info 'The plugins are on by default; the rice bowl button in the channel header opens the settings.'
-        Info 'RiceUpdater keeps the theme file and the plugins up to date from GitHub from now on.'
+        if (Test-Picked 'vencord:discordRice') { Info 'The plugins are on by default; the rice bowl button in the channel header opens the settings.' }
+        if (Test-Picked 'vencord:riceUpdater.desktop') {
+            Info 'RiceUpdater keeps the theme file and the plugins up to date from GitHub from now on. A plugin you'
+            Info 'left out stays out.'
+        }
         if ($script:OrionState -eq 'added' -or $script:OrionState -eq 'updated') {
             Info 'Orion: turn on OrionQuests under Settings > Vencord > Plugins. RiceUpdater leaves it alone;'
             Info 'run this installer again with -Orion to update it.'
         }
     }
-    if ($noModAtStart -and -not $vencord) {
+    if ($newVencord -and -not $vencord) {
         Warn 'Vencord was not set up, so Discord looks the same as before. See the messages above, then run this again.'
-    } elseif ($forVencord) {
+    } elseif ((Test-Picked 'theme:Vencord') -or (Test-Picked 'theme:Vesktop')) {
         Info 'Vencord: turn the theme on under Settings > Vencord > Themes > discord-rice.'
         if (-not $vencord) {
             Info 'Without the plugins the theme file does not update itself. For that, use the online link'
             Info 'from the README instead of the file, or run this again with -Plugins.'
         }
     }
-    if ($mods | Where-Object { $_.Name -eq 'BetterDiscord' }) {
-        Info 'BetterDiscord: turn on discord-rice under Settings > Themes, and the plugins under Settings >'
-        Info 'Plugins. DiscordRiceUpdater is the one that keeps the theme and the others up to date.'
-    }
-    if ($sunbirds) { Show-PhoenixHelp }
+    if (Test-Picked 'theme:BetterDiscord') { Info 'BetterDiscord: turn on discord-rice under Settings > Themes.' }
+    if ($Picks -like 'bd:*') { Info 'BetterDiscord: turn on the plugins you picked under Settings > Plugins.' }
+    if (Test-Picked 'bd:DiscordRiceUpdater') { Info 'DiscordRiceUpdater is the one that keeps the theme and the others up to date.' }
+    Show-PhoenixHelp
 } finally {
     if ($TempDir -and (Test-Path $TempDir)) { Remove-Item $TempDir -Recurse -Force -ErrorAction SilentlyContinue }
 }

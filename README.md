@@ -26,7 +26,7 @@ You need [Vencord](https://vencord.dev) (or [Vesktop](https://github.com/Vencord
 
 **On Discord Phoenix**, the new native app, the mod is Sunbird and the files are others, but the installer is the same. Go to [Install on Phoenix](#install-on-phoenix).
 
-**The installer.** It finds the mods you have, copies the theme into each one, and offers to set up the Vencord plugins too. With plain Discord and no mod at all, it offers to set up Vencord for you, with the plugins in it.
+**The installer.** It finds the mods you have and shows a list of what it can install for each: the theme, and every plugin on its own. Type a number to tick or untick it and press Enter to install what is ticked; nothing is downloaded or changed before that. With plain Discord and no mod at all, the list offers to set up Vencord for you.
 
 Windows, in PowerShell:
 
@@ -40,24 +40,27 @@ Linux and macOS:
 curl -fsSL https://raw.githubusercontent.com/Plyxen/discord-rice/main/install.sh | bash
 ```
 
-If you'd rather read a script before running it, download the repo and run `install.ps1` or `install.sh` from its folder; they do the same from the local files. What they do:
+If you'd rather read a script before running it, download the repo and run `install.ps1` or `install.sh` from its folder; they do the same from the local files. What they do with what you ticked:
 
 - **Vencord and Vesktop:** the theme file goes into the themes folder.
 - **BetterDiscord:** the theme file and the plugins, which are single files that go into its plugins folder.
-- **Sunbird, on Discord Phoenix:** its own theme file, wallpaper, fonts and plugin. See [Install on Phoenix](#install-on-phoenix).
-- **The Vencord plugins,** after asking: see [The plugins](#the-plugins). This is the only part that needs anything else installed (git and Node.js). If one is missing, the installer offers to install it and does so only if you say yes.
+- **Sunbird, on Discord Phoenix:** its own theme file, wallpaper, fonts and plugin, and the [discord-quests](https://github.com/Plyxen/discord-quests) board. See [Install on Phoenix](#install-on-phoenix).
+- **The Vencord plugins,** which are not ticked to begin with if you have Vencord without them: see [The plugins](#the-plugins). This is the only part that needs anything else installed (git and Node.js). If one is missing, the installer offers to install it and does so only if you say yes.
 
 Then turn the theme on in Discord: **Settings → Vencord → Themes** (or **Settings → Themes** under BetterDiscord) **→ discord-rice**. In BetterDiscord, also turn the plugins on under **Settings → Plugins**.
 
+What isn't ticked is left as it is, never removed. Run the installer again and the list starts with what you have, so pressing Enter updates that and nothing you left out comes back. The updaters leave out what you left out, too. These options skip the list, except `-InstallTools`, `-Orion`, `-QuestAutomation`, `-VencordDir` and `-NoInject`, which go with it:
+
 | Windows | Linux, macOS | |
 | --- | --- | --- |
-| `-ThemeOnly` | `--theme-only` | The theme only, without asking about the plugins. BetterDiscord still gets its updater plugin. |
-| `-Plugins` | `--plugins` | Set up the plugins too, without asking. |
+| `-ThemeOnly` | `--theme-only` | The theme only. BetterDiscord still gets its updater plugin. |
+| `-Plugins` | `--plugins` | Everything, the Vencord plugins too. |
 | `-InstallTools` | `--install-tools` | With the plugins, install git and Node.js without asking, if they are missing. |
 | `-Orion` | `--orion` | With the plugins, also add Orion without asking, or update it. See [Orion](#orion). |
+| `-QuestAutomation` | `--quest-automation` | On Phoenix, turn on discord-quests' automation without asking. See [Quests on Phoenix](#quests-on-phoenix). |
 | `-VencordDir <folder>` | `--vencord-dir <folder>` | Where the Vencord source is, or where to download it to. |
 | `-NoInject` | `--no-inject` | Build Vencord with the plugins, but don't point Discord at the build. |
-| `-Phoenix` | `--phoenix` | Only [Discord Phoenix](#install-on-phoenix), and nothing in the other mods. Doesn't ask about `shader-background`. |
+| `-Phoenix` | `--phoenix` | Only [Discord Phoenix](#install-on-phoenix), and nothing in the other mods: everything for it but the quest automation. |
 | `-Uninstall` | `--uninstall` | Remove what the installer put in. Vencord, BetterDiscord and Sunbird themselves stay. |
 
 To pass an option to the one-line form: `curl ... | bash -s -- --plugins`, or on Windows `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Plyxen/discord-rice/main/install.ps1))) -Plugins`. Running the installer again replaces what it installed and leaves everything else alone.
@@ -202,7 +205,7 @@ The plugins are the `.plugin.js` files in `betterdiscord/`. The installer copies
 
 The plugins are the folders in `vencord-plugins/`. User plugins can't be added to the normal Vencord install; they need Vencord built from its source.
 
-**With the installer.** Say yes when it asks about the plugins, or run it with `-Plugins` / `--plugins`. It needs [git](https://git-scm.com) and [Node.js](https://nodejs.org) (22 or newer). If one is missing, it offers to install it: with winget on Windows (the installer that comes with Windows, which asks for your permission), or with brew, apt, dnf or pacman elsewhere, showing the command before running it. A package manager's Node.js can be older than Vencord needs; the installer says so and stops there. Then it does the rest:
+**With the installer.** Tick the ones you want in its list, or run it with `-Plugins` / `--plugins`. It needs [git](https://git-scm.com) and [Node.js](https://nodejs.org) (22 or newer). If one is missing, it offers to install it: with winget on Windows (the installer that comes with Windows, which asks for your permission), or with brew, apt, dnf or pacman elsewhere, showing the command before running it. A package manager's Node.js can be older than Vencord needs; the installer says so and stops there. Then it does the rest:
 
 1. If Discord or Vesktop already runs a Vencord source build, it uses that. Otherwise it downloads Vencord's source into a `Vencord` folder in your user folder.
 2. It copies the plugin folders into `src/userplugins/` and builds Vencord. The package manager Vencord uses (pnpm) is fetched for that one run if you don't have it.
@@ -212,7 +215,7 @@ Fully restart Discord afterwards. The plugins are on by default, and your Vencor
 
 #### Orion
 
-After the plugins question the installer asks one more: whether to add [Orion](https://github.com/nyxxbit/discord-quest-completer) too. The answer defaults to no.
+The installer's list also has [Orion](https://github.com/nyxxbit/discord-quest-completer). It is never ticked by itself, and ticking it asks once more.
 
 - **What it is.** Somebody else's Vencord plugin (OrionQuests) that completes Discord Quests without playing them. It is not part of discord-rice, and nothing in it is checked or kept up by this repo.
 - **The risk.** Orion's own README says Discord has been restricting accounts for quest automation since April 2026. Read it before you say yes; that part is between you and your account.
@@ -332,10 +335,16 @@ Phoenix is Discord's rebuilt app, in early access for Nitro members since Decemb
    curl -fsSL https://raw.githubusercontent.com/Plyxen/discord-rice/main/install.sh | bash
    ```
 
-   It finds Sunbird's folder and puts the theme, the wallpaper, the fonts and the rice plugin into it. If `shader-background` is missing, Sunbird's own plugin that draws the wallpaper, it offers to download that from [Sunbird's plugin registry](https://plugins.sunbird.tools) and checks it against the checksum listed there. If you have Vencord or BetterDiscord too, they get their theme as always; `-Phoenix` (`--phoenix`) leaves them out.
+   It finds Sunbird's folder and puts the theme, the wallpaper, the fonts and the rice plugin into it. If `shader-background` is missing, Sunbird's own plugin that draws the wallpaper, that is in the list too: it comes from [Sunbird's plugin registry](https://plugins.sunbird.tools) and is checked against the checksum listed there. If you have Vencord or BetterDiscord too, they are in the same list; `-Phoenix` (`--phoenix`) leaves them out.
 3. **Restart Discord.** Quit it all the way, from its tray icon too, and start it through Sunbird. When Sunbird asks whether `shader-background` may run native code, that is the part that draws the wallpaper. Say no if you'd rather not; the window is then plain dark.
 
 The look is on at once, and a discord-rice button sits in the channel header. It opens the discord-rice window (about, look, wallpaper, hide, servers), where every switch acts at once. With the choices it starts with, the wallpaper comes with the theme file and there is nothing left to do. A few choices the theme file has no option for need one more step for the wallpaper: see [Theme file or plugin](#theme-file-or-plugin).
+
+### Quests on Phoenix
+
+The installer's list has [discord-quests](https://github.com/Plyxen/discord-quests) as well, a quest board for Sunbird that opens with `/quests`. It downloads the newest release from GitHub and checks it against the checksum listed there.
+
+**Its automation is a line of its own**, never ticked by itself. Ticking it asks once more, and then turns on **Auto-accept**, **Auto-complete** and **Auto-claim**: the plugin takes Orb quests and completes them without you playing or watching, by telling Discord that you did. Discord has been restricting accounts for quest automation since April 2026, so that part is between you and your account. Discord has to be closed for this step, because Sunbird writes the same settings file while it runs; the installer waits for you. The switches are in Sunbird's settings, under **Plugins → Discord Quests**, and that is where you turn them off again: running the installer without that line leaves them as they are.
 
 ### Install on Phoenix by hand
 
@@ -351,7 +360,7 @@ The installer does nothing you can't do yourself. After installing Sunbird, in D
 
    Or pick `discord-rice.js` from the unpacked folder with **Install from File**.
 
-**The theme without the plugin:** leave out step 3 (or run the installer with `-ThemeOnly` / `--theme-only`) and turn on **discord-rice** in the Themes tab. Its options are behind the cog there.
+**The theme without the plugin:** leave out step 3 (or untick the plugin in the installer's list) and turn on **discord-rice** in the Themes tab. Its options are behind the cog there.
 
 ### Update on Phoenix
 
@@ -367,7 +376,7 @@ Sunbird updates itself when it starts, and updates for `shader-background` and t
 
 ### Remove it from Phoenix
 
-Run the installer with `-Uninstall -Phoenix` (`--uninstall --phoenix`), or without `-Phoenix` to remove the rice from every mod. It leaves Sunbird itself, `shader-background` and a wallpaper of your own. Then restart Discord.
+Run the installer with `-Uninstall -Phoenix` (`--uninstall --phoenix`), or without `-Phoenix` to remove the rice from every mod. It takes `discord-quests` out too, and leaves Sunbird itself, `shader-background` and a wallpaper of your own. Then restart Discord.
 
 By hand:
 
@@ -379,7 +388,7 @@ Removing Sunbird itself is in [its guide](https://github.com/sunbird-tools/sunbi
 
 ### If something is off on Phoenix
 
-- **There is no Themes tab:** `shader-background` (or `desktop-themes`) is not on. Install it from Sunbird's **Plugin Catalog**, or run the installer again.
+- **There is no Themes tab:** `shader-background` (or `desktop-themes`) is not on. Install it from Sunbird's **Plugin Catalog**, or tick it in the installer's list.
 - **No wallpaper, only dark grey:** `shader-background` is off, its native code was not allowed, or the picture is not in the themes folder. If all three are fine, the discord-rice window's wallpaper tab says whether one of your choices needs [the wallpaper block](#theme-file-or-plugin).
 - **Another font, or empty spots where the home logo and the folder icons should be:** the `fonts` folder is not next to the theme file in the themes folder.
 - **The colours are there but the layout is not:** Sunbird is too old, or a Discord update got ahead of it. Restart Discord through Sunbird, which fetches its newest version.
@@ -453,7 +462,7 @@ Use this file on a phone and not `discord-rice.theme.css`: the desktop file's su
 - The **notification bell**, **video call**, **sticker button** and **gift button** switches, and the hiding of the greyed-out DM profile button, find those buttons by their English labels, so they do nothing when Discord is set to another language. Everything else works in any language.
 - The theme is made for Discord's dark mode on desktop.
 - The BetterDiscord side (the theme's rules for its interface, and the four plugins) is written from BetterDiscord's and Discord's source and tested on a stand-in page, not inside a running BetterDiscord. If something is off there, please open an issue.
-- The installers' Phoenix part is only tested with made-up folders and a stand-in for Sunbird's registry, on Windows, for all three systems.
+- The installers' list and their Phoenix part are only tested with made-up folders and stand-ins for the downloads, on Windows and in Ubuntu.
 - The installers are tested on Windows. `install.sh` has run for real on one Linux PC with a Flatpak Discord; its `sudo` step and macOS are only tested with fake folders. If it goes wrong for you, [say what it printed](https://github.com/Plyxen/discord-rice/issues/new/choose).
 - In BetterDiscord the inbox button is hidden from the outside instead of never being drawn, and the folder looks find a folder by an id Discord puts on it. Both can stop working after a Discord update until this repo catches up; the rest of the plugins keeps working.
 - The ASCII wallpaper needs a picture the page is allowed to read: the default one and imgur links work; some sites don't allow it.

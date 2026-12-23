@@ -5,21 +5,28 @@
 #   curl -fsSL https://raw.githubusercontent.com/Plyxen/discord-rice/main/install.sh | bash
 #   curl -fsSL https://raw.githubusercontent.com/Plyxen/discord-rice/main/install.sh | bash -s -- --plugins
 #
-# What it does, in this order:
+# It first shows a list of everything it can install here, the theme and each plugin for each Discord mod it
+# finds, and you pick from it by number. Nothing is downloaded or changed before that. What isn't picked is
+# left as it is, never removed. With --theme-only, --plugins or --phoenix there is no list.
+#
+# What it does with what you picked:
 #   1. Copies the theme into the themes folder of every mod it finds (Vencord, Vesktop, BetterDiscord).
 #   2. BetterDiscord: also copies its plugins (the settings window, folder looks, the code block button and
 #      the updater). They are single files, so there is nothing more to it.
-#   3. Vencord, if you say yes: sets up the plugins. Vencord only takes extra plugins when it is built from
+#   3. The Vencord plugins: Vencord only takes extra plugins when it is built from
 #      its source, so this finds your source build or downloads one (git clone), copies the plugin folders
 #      into it, builds it, and points Discord at the build with Vencord's own installer. That needs git
 #      and Node.js. If one is missing, the script offers to install it with your package manager (brew,
 #      apt, dnf or pacman), shows the command first, and runs it only if you say yes.
-#      With the plugins it also asks about Orion, which is somebody else's plugin (see --help).
+#      Orion, in the same list, is somebody else's plugin (see --help).
 #   4. Discord Phoenix, if Sunbird is there (it comes before step 3): copies the Phoenix theme with its
 #      wallpaper and fonts, and the rice plugin, into Sunbird's folder. The wallpaper is drawn by Sunbird's
-#      own shader-background plugin; if that is missing, it offers to download it from Sunbird's plugin
+#      own shader-background plugin; if that is missing, it can be downloaded from Sunbird's plugin
 #      registry, checked against the checksum listed there. Sunbird itself asks you before that plugin may
 #      run. This script does not install Sunbird.
+#      Also in the list: discord-quests (github.com/Plyxen/discord-quests), a quest board for Sunbird. Its
+#      newest release is downloaded from GitHub and checked against the checksum GitHub lists. Its
+#      automation stays off unless you tick that too (see --help).
 #
 # With plain Discord and no mod at all, it offers step 3 straight away: that brings Vencord too. Where
 # Discord came from a package (pacman, apt, dnf) or is a Flatpak for the whole system, only an
@@ -42,10 +49,27 @@ PHOENIX_PLUGIN="discord-rice.js"
 PHOENIX_WALLPAPER="discord-rice-wallpaper.jpg"
 SHADER_PLUGIN="shader-background" # Sunbird's own plugin that draws a theme's wallpaper
 SUNBIRD_REGISTRY="https://plugins.sunbird.tools"
+QUESTS_REPO="Plyxen/discord-quests" # the quest board for Sunbird
+QUESTS_PLUGIN="discord-quests"
+
+# The plugins as the list shows them, by their file (BetterDiscord) or folder (Vencord) in the repo. A new
+# plugin has to be added here and in install.ps1.
+BD_PLUGINS="DiscordRice FolderPictures CodeBlockButton DiscordRiceUpdater"
+VENCORD_PLUGINS="discordRice folderPictures codeBlockButton riceUpdater.desktop"
+plugin_text() {
+    case "$1" in
+        DiscordRice | discordRice) echo "DiscordRice: the settings window" ;;
+        FolderPictures | folderPictures) echo "FolderPictures: folder looks" ;;
+        CodeBlockButton | codeBlockButton) echo "CodeBlockButton: a code block button in the chat bar" ;;
+        DiscordRiceUpdater) echo "DiscordRiceUpdater: keeps the theme and the plugins up to date" ;;
+        riceUpdater.desktop) echo "RiceUpdater: keeps the theme and the plugins up to date" ;;
+    esac
+}
 
 theme_only=0
 want_plugins=0
 want_orion=0
+quest_automation=0
 install_tools=0
 no_inject=0
 phoenix_only=0
@@ -57,11 +81,17 @@ built_dir="" # the Vencord folder, once the plugins are in and built
 not_loaded=0 # 1 when that build is ready but Discord could not be pointed at it
 flatpak_target=0 # 1 when the build is for a Flatpak Discord: that one can't update the plugins by itself
 plain_target=0 # 1 when the build is for a Discord that is not a Flatpak
-no_mod_at_start=0 # 1 when there was no Vencord, Vesktop or BetterDiscord before this run
 orion_state="" # "added" or "updated" when this run brought Orion in, "present" when it was there already
 orion_dir=""
 orion_before="" # the commit Orion was at before this run updated it
 no_shader=0 # 1 when a Sunbird is left without shader-background
+new_vencord=0 # 1 when there is no mod yet and this run can bring Vencord
+chosen=0 # 1 when things were picked in the list, so nothing needs asking again
+picks=" " # the keys of what is to be installed, each between spaces
+item_keys=() # the list: what can be installed here, each with its heading, its text and whether it is ticked
+item_groups=()
+item_texts=()
+item_on=()
 
 usage() {
     cat <<'EOF'
@@ -69,7 +99,7 @@ Usage: install.sh [options]
 
   --theme-only        the theme only, without asking about the plugins (BetterDiscord still gets
                       the updater plugin, so the theme keeps itself up to date)
-  --plugins           also set up the Vencord plugins, without asking
+  --plugins           everything, the Vencord plugins included, without the list
   --install-tools     with the plugins, install git and Node.js with your package manager without
                       asking, if they are missing
   --orion             with the plugins, also add Orion without asking (or update it). Orion
@@ -77,11 +107,15 @@ Usage: install.sh [options]
                       playing them. It is not part of discord-rice: its newest code is downloaded
                       from its own repo into the same Vencord build, and its README warns that
                       Discord has been restricting accounts for quest automation since April 2026
+  --quest-automation  on Discord Phoenix, turn on discord-quests' Auto-accept, Auto-complete and Auto-claim
+                      without asking. They take Orb quests and complete them without you playing or
+                      watching, by telling Discord that you did. Discord has been restricting accounts
+                      for quest automation since April 2026. Discord has to be closed for this
   --vencord-dir DIR   where the Vencord source is, or where to download it to
                       (default: the build that is already in use, otherwise ~/Vencord)
   --no-inject         build Vencord with the plugins, but don't point Discord at the build
-  --phoenix           only Discord Phoenix (through Sunbird) and nothing else, without asking about
-                      its shader-background plugin. With --uninstall, removes only what is there
+  --phoenix           only Discord Phoenix (through Sunbird) and nothing else, without the list, and
+                      without quest automation. With --uninstall, removes only what is there
   --uninstall         remove what this script installed; Vencord, BetterDiscord, Sunbird and its
                       shader-background plugin stay
   -h, --help          this text
@@ -101,6 +135,7 @@ while [ $# -gt 0 ]; do
         --theme-only) theme_only=1 ;;
         --plugins) want_plugins=1 ;;
         --orion) want_orion=1 ;;
+        --quest-automation) quest_automation=1 ;;
         --install-tools) install_tools=1 ;;
         --no-inject) no_inject=1 ;;
         --phoenix) phoenix_only=1 ;;
@@ -483,15 +518,17 @@ backup_edited() { # the file that is there, the new file, the mod's name, what t
 # Puts the theme into one mod's themes folder, and BetterDiscord's plugins into its plugins folder.
 put_theme() { # the mod's folder, the mod's name
     local themes="$1/themes" plugins plugin
-    mkdir -p "$themes"
-    backup_edited "$themes/$THEME_FILE" "$src/$THEME_FILE" "$2" "theme file"
-    cp "$src/$THEME_FILE" "$themes/"
-    info "$2: $themes"
+    if picked "theme:$2"; then
+        mkdir -p "$themes"
+        backup_edited "$themes/$THEME_FILE" "$src/$THEME_FILE" "$2" "theme file"
+        cp "$src/$THEME_FILE" "$themes/"
+        info "$2: $themes"
+    fi
     if [ "$2" = "BetterDiscord" ]; then
         plugins="$1/plugins"
         mkdir -p "$plugins"
         for plugin in "$src"/betterdiscord/*.plugin.js; do
-            if [ "$theme_only" = 1 ] && [ "$(basename "$plugin")" != "$BD_UPDATER" ]; then continue; fi
+            if ! picked "bd:$(basename "$plugin" .plugin.js)"; then continue; fi
             cp "$plugin" "$plugins/"
             info "$2: plugin $(basename "$plugin" .plugin.js)"
         done
@@ -500,6 +537,7 @@ put_theme() { # the mod's folder, the mod's name
 
 install_theme() {
     local i
+    if ! picked_any theme && ! picked_any bd; then return 0; fi
     step "Theme"
     for i in "${!mod_names[@]}"; do
         put_theme "${mod_dirs[$i]}" "${mod_names[$i]}"
@@ -569,21 +607,29 @@ undo_orion() {
     orion_state=""
 }
 
-# Notes next to the build which plugin files it was made from. A Flatpak Discord can't see Vencord's source,
-# only the build folder; with this note RiceUpdater can still tell there that the plugins on GitHub are newer.
+# Notes next to the build which plugin files it was made from, and which plugins were left out. A Flatpak
+# Discord can't see Vencord's source, only the build folder; with this note RiceUpdater can still tell there
+# that the plugins on GitHub are newer.
 write_stamp() {
-    local out="$1/dist/discord-rice-plugins.txt" file id
+    local out="$1/dist/discord-rice-plugins.txt" there="$1/src/userplugins" plugin name file id
     if [ ! -d "$1/dist" ]; then return 0; fi
     : >"$out"
-    while IFS= read -r file; do
-        id="$(git_id "$src/vencord-plugins/$file")"
-        if [ -z "$id" ]; then
-            # no program here to work the ids out with: better no note than half of one
-            rm -f "$out"
-            return 0
+    for plugin in "$src"/vencord-plugins/*/; do
+        name="$(basename "$plugin")"
+        if [ ! -d "$there/$name" ]; then
+            printf 'left-out %s\n' "$name" >>"$out"
+            continue
         fi
-        printf '%s %s\n' "$id" "$file" >>"$out"
-    done < <(cd "$src/vencord-plugins" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
+        while IFS= read -r file; do
+            id="$(git_id "$there/$file")"
+            if [ -z "$id" ]; then
+                # no program here to work the ids out with: better no note than half of one
+                rm -f "$out"
+                return 0
+            fi
+            printf '%s %s\n' "$id" "$file" >>"$out"
+        done < <(cd "$there" && find "$name" -type f | LC_ALL=C sort)
+    done
 }
 
 # The command that points one install at the build as administrator. Vencord's installer is told where the
@@ -691,8 +737,19 @@ point_discord() {
 }
 
 # Sets $built_dir when the plugins are in and built.
+# The folder of the Vencord source: the one asked for, the one in use, or where a new one goes.
+vencord_source_dir() {
+    local dir
+    dir="${vencord_dir:-$(find_vencord_in_use)}"
+    dir="${dir:-$HOME/Vencord}"
+    case "$dir" in
+        /*) printf '%s\n' "$dir" ;;
+        *) printf '%s\n' "$PWD/$dir" ;;
+    esac
+}
+
 install_plugins() {
-    local in_use dir node_major needed plugin name existing i line base kind tried=0 uses_vesktop=0
+    local dir node_major needed plugin name existing i line base kind tried=0 uses_vesktop=0
     step "Vencord plugins"
 
     if ! have git || ! have node; then
@@ -708,15 +765,11 @@ install_plugins() {
         return 0
     fi
 
-    in_use="$(find_vencord_in_use)"
-    dir="${vencord_dir:-${in_use:-$HOME/Vencord}}"
-    case "$dir" in
-        /*) ;;
-        *) dir="$PWD/$dir" ;;
-    esac
+    dir="$(vencord_source_dir)"
 
     # asked now, before the slow part, so the rest can run unattended
-    if [ "$want_orion" = 0 ] && [ -z "$(find_orion "$dir/src/userplugins")" ]; then
+    if picked orion; then want_orion=1; fi
+    if [ "$want_orion" = 0 ] && [ "$chosen" = 0 ] && [ -z "$(find_orion "$dir/src/userplugins")" ]; then
         if ask_orion; then want_orion=1; fi
     fi
 
@@ -741,6 +794,7 @@ install_plugins() {
     mkdir -p "$dir/src/userplugins"
     for plugin in "$src"/vencord-plugins/*/; do
         name="$(basename "$plugin")"
+        if ! picked "vencord:$name"; then continue; fi
         rm -rf "$dir/src/userplugins/$name"
         cp -R "${plugin%/}" "$dir/src/userplugins/$name"
         info "plugin: $name"
@@ -863,36 +917,148 @@ get_shader_plugin() { # the file to write
     info "plugin: $SHADER_PLUGIN $version, from $SUNBIRD_REGISTRY"
 }
 
+# Downloads the newest release of discord-quests, unless that is the one that is there. GitHub lists a checksum
+# for each file of a release, and a file that doesn't match it is not kept.
+get_quests_plugin() { # the file to write
+    local found sum url version
+    have curl || { warn "curl is needed to download $QUESTS_PLUGIN."; return 0; }
+    # [^{}]* keeps both to the same file of the release
+    found="$({ curl -fsSL -m 30 "https://api.github.com/repos/$QUESTS_REPO/releases/latest" || true; } | tr -d '\r\n' |
+        { grep -oE "\"digest\": *\"sha256:[0-9a-f]{64}\"[^{}]*/releases/download/[A-Za-z0-9._-]+/$QUESTS_PLUGIN\\.wasm\"" || true; } | head -n 1)"
+    if [ -z "$found" ]; then
+        warn "$QUESTS_PLUGIN could not be found at github.com/$QUESTS_REPO."
+        return 0
+    fi
+    sum="$(printf '%s' "$found" | sed 's/^[^:]*: *"sha256:\([0-9a-f]*\)".*/\1/')"
+    version="$(printf '%s' "$found" | sed 's|.*/releases/download/\([^/]*\)/.*|\1|')"
+    url="https://github.com/$QUESTS_REPO/releases/download/$version/$QUESTS_PLUGIN.wasm"
+    if [ -f "$1" ] && [ "$(sha256_of "$1")" = "$sum" ]; then
+        info "Sunbird: plugin $QUESTS_PLUGIN is the newest already ($version)"
+        return 0
+    fi
+    if ! curl -fsSL -m 60 -o "$1.download" "$url"; then
+        rm -f "$1.download"
+        warn "$QUESTS_PLUGIN could not be downloaded from github.com/$QUESTS_REPO."
+        return 0
+    fi
+    if [ "$(sha256_of "$1.download")" != "$sum" ]; then
+        rm -f "$1.download"
+        warn "$QUESTS_PLUGIN: the download does not match the checksum GitHub lists, so it was not kept."
+        return 0
+    fi
+    mv -f "$1.download" "$1"
+    info "Sunbird: plugin $QUESTS_PLUGIN $version, from github.com/$QUESTS_REPO"
+}
+
+ask_quest_automation() {
+    printf '\n'
+    info "This turns on Auto-accept, Auto-complete and Auto-claim in $QUESTS_PLUGIN: it takes Orb quests and"
+    info "completes them without you playing or watching, by telling Discord that you did."
+    warn "Discord has been restricting accounts for quest automation since April 2026. The risk is yours."
+    ask "  Turn it on?"
+}
+
+discord_running() { have pgrep && pgrep -i discord >/dev/null 2>&1; }
+
+# Turns the quest switches on in Sunbird's plugins.json. Only that spot is changed, so everything else in the
+# file stays as Sunbird wrote it. The name with a colon is only ever its entry under "settings".
+set_quest_switches() { # the file
+    local json re key before body after new=""
+    json="$(tr -d '\r\n' <"$1")" # line ends are only ever between things in JSON, never in them
+    re="^(.*\"$QUESTS_PLUGIN\"[[:space:]]*:[[:space:]]*\{)([^{}]*)(\}.*)\$"
+    if [[ $json =~ $re ]]; then
+        before="${BASH_REMATCH[1]}"
+        body="${BASH_REMATCH[2]}"
+        after="${BASH_REMATCH[3]}"
+        for key in auto_accept auto_complete auto_claim; do
+            re="^(.*\"$key\"[[:space:]]*:[[:space:]]*)(true|false)(.*)\$"
+            if [[ $body =~ $re ]]; then
+                body="${BASH_REMATCH[1]}true${BASH_REMATCH[3]}"
+            else
+                if [ -n "${body//[[:space:]]/}" ]; then body="$body,"; fi
+                body="$body\"$key\":true"
+            fi
+        done
+        new="$before$body$after"
+    else
+        body="\"$QUESTS_PLUGIN\":{\"auto_accept\":true,\"auto_complete\":true,\"auto_claim\":true}"
+        re='^(.*"settings"[[:space:]]*:[[:space:]]*\{)(.*\}[[:space:]]*)$'
+        if ! [[ $json =~ $re ]]; then
+            body="\"settings\":{$body}"
+            re='^([[:space:]]*\{)(.*\}[[:space:]]*)$'
+            [[ $json =~ $re ]] || return 1
+        fi
+        before="${BASH_REMATCH[1]}"
+        after="${BASH_REMATCH[2]}"
+        re='^[[:space:]]*\}'
+        if ! [[ $after =~ $re ]]; then body="$body,"; fi
+        new="$before$body$after"
+    fi
+    # a copy first, so the new file keeps the old one's permissions
+    cp -p "$1" "$1.rice-new" && printf '%s' "$new" >"$1.rice-new" && mv -f "$1.rice-new" "$1"
+}
+
+enable_quest_automation() { # Sunbird's folder
+    local problem="" _
+    if discord_running; then
+        warn "Discord is running, and would undo this. Quit it completely first."
+        if has_tty; then
+            printf '  Press Enter when it is closed ' >/dev/tty
+            read -r _ </dev/tty || true
+        fi
+    fi
+    if discord_running; then
+        problem="Discord is still running"
+    elif [ ! -f "$1/plugins/$QUESTS_PLUGIN.wasm" ]; then
+        problem="the plugin is not there"
+    elif [ ! -f "$1/plugins.json" ]; then
+        problem="Sunbird has not run yet, so it has no settings"
+    elif ! set_quest_switches "$1/plugins.json"; then
+        problem="plugins.json could not be changed"
+    fi
+    if [ -z "$problem" ]; then
+        info "Sunbird: $QUESTS_PLUGIN accepts, completes and claims Orb quests by itself from now on"
+    else
+        warn "The quest automation was not turned on ($problem)."
+        info "Turn it on yourself under Settings > Sunbird > Plugins > Discord Quests."
+    fi
+}
+
 install_phoenix() { # Sunbird's folder
     local themes="$1/themes" plugins="$1/plugins" from="$src/phoenix" font wanted
+    if ! picked_any phoenix; then return 0; fi
     step "Discord Phoenix (Sunbird)"
     mkdir -p "$themes/fonts" "$plugins"
 
-    # the fonts and the picture first: Sunbird rereads the theme file as soon as it changes
-    for font in "$from"/fonts/*.ttf; do
-        if ! cmp -s "$font" "$themes/fonts/$(basename "$font")"; then cp "$font" "$themes/fonts/"; fi
-    done
-    if [ ! -f "$themes/$PHOENIX_WALLPAPER" ]; then
-        cp "$from/$PHOENIX_WALLPAPER" "$themes/"
-    elif ! cmp -s "$from/$PHOENIX_WALLPAPER" "$themes/$PHOENIX_WALLPAPER"; then
-        info "Sunbird: $PHOENIX_WALLPAPER is a picture of your own and stays."
+    if picked phoenix:theme; then
+        # the fonts and the picture first: Sunbird rereads the theme file as soon as it changes
+        for font in "$from"/fonts/*.ttf; do
+            if ! cmp -s "$font" "$themes/fonts/$(basename "$font")"; then cp "$font" "$themes/fonts/"; fi
+        done
+        if [ ! -f "$themes/$PHOENIX_WALLPAPER" ]; then
+            cp "$from/$PHOENIX_WALLPAPER" "$themes/"
+        elif ! cmp -s "$from/$PHOENIX_WALLPAPER" "$themes/$PHOENIX_WALLPAPER"; then
+            info "Sunbird: $PHOENIX_WALLPAPER is a picture of your own and stays."
+        fi
+        backup_edited "$themes/$THEME_FILE" "$from/$THEME_FILE" "Sunbird" "theme file"
+        cp "$from/$THEME_FILE" "$themes/"
+        info "Sunbird: $themes"
     fi
-    backup_edited "$themes/$THEME_FILE" "$from/$THEME_FILE" "Sunbird" "theme file"
-    cp "$from/$THEME_FILE" "$themes/"
-    info "Sunbird: $themes"
-
-    if [ "$theme_only" = 0 ]; then
+    if picked phoenix:plugin; then
         backup_edited "$plugins/$PHOENIX_PLUGIN" "$from/$PHOENIX_PLUGIN" "Sunbird" "plugin"
         cp "$from/$PHOENIX_PLUGIN" "$plugins/"
         info "Sunbird: plugin discord-rice"
     fi
+    if picked phoenix:quests; then get_quests_plugin "$plugins/$QUESTS_PLUGIN.wasm"; fi
+    if picked phoenix:questauto; then enable_quest_automation "$1"; fi
 
     # Sunbird keeps the one that is there up to date itself
     if [ -f "$plugins/$SHADER_PLUGIN.wasm" ]; then return 0; fi
     no_shader=1
     if [ "$theme_only" = 1 ]; then return 0; fi
-    wanted="$phoenix_only"
-    if [ "$wanted" = 0 ]; then
+    wanted=0
+    if picked phoenix:shader; then wanted=1; fi
+    if [ "$wanted" = 0 ] && [ "$chosen" = 0 ]; then
         info "The wallpaper is drawn by $SHADER_PLUGIN, a plugin of Sunbird's own, which isn't there yet."
         info "It runs native code in Discord; Sunbird asks you about that itself when Discord starts."
         if ask_yes "  Download it from Sunbird's plugin registry?"; then wanted=1; fi
@@ -902,8 +1068,9 @@ install_phoenix() { # Sunbird's folder
 }
 
 phoenix_help() {
+    if ! picked_any phoenix; then return 0; fi
     info "Discord Phoenix: quit Discord completely and start it through Sunbird."
-    if [ "$theme_only" = 1 ]; then
+    if [ ! -f "$sunbird/plugins/$PHOENIX_PLUGIN" ]; then
         info "Then turn on discord-rice under Settings > Sunbird > Themes."
     else
         info "The look is on by itself; the discord-rice button in the channel header opens the settings."
@@ -919,7 +1086,7 @@ phoenix_help() {
 
 uninstall_phoenix() { # Sunbird's folder
     local file font
-    local files=("themes/$THEME_FILE" "themes/$THEME_FILE.bak" "plugins/$PHOENIX_PLUGIN" "plugins/$PHOENIX_PLUGIN.bak" "storage/discord-rice.json")
+    local files=("themes/$THEME_FILE" "themes/$THEME_FILE.bak" "plugins/$PHOENIX_PLUGIN" "plugins/$PHOENIX_PLUGIN.bak" "plugins/$QUESTS_PLUGIN.wasm" "storage/discord-rice.json")
     for font in "$src"/phoenix/fonts/*.ttf; do files+=("themes/fonts/$(basename "$font")"); done
     if cmp -s "$src/phoenix/$PHOENIX_WALLPAPER" "$1/themes/$PHOENIX_WALLPAPER"; then
         files+=("themes/$PHOENIX_WALLPAPER")
@@ -940,6 +1107,181 @@ uninstall_phoenix() { # Sunbird's folder
         info "The wallpaper block is still in $1/themes.json. With Discord closed, delete its quick_css line."
     fi
     info "Restart Discord to finish."
+}
+
+picked() { case "$picks" in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+picked_any() { case "$picks" in *" $1:"*) return 0 ;; *) return 1 ;; esac; } # any key that starts with this
+
+add_item() { # key, heading, text, 1 if ticked
+    item_keys+=("$1")
+    item_groups+=("$2")
+    item_texts+=("$3")
+    item_on+=("$4")
+}
+
+# Lists everything that can be installed on this computer, with what is ticked to begin with. Where some of
+# the rice is there already, that is what is there, so just pressing Enter updates it and brings nothing
+# back that was left out. --theme-only, --plugins and --phoenix say what is ticked themselves.
+list_items() {
+    local no_list=0 group theme plugin first on i name dir seen=" " other=0 bd_theme=0 bd_there=" " text userplugins built=0
+    if [ "$theme_only" = 1 ] || [ "$want_plugins" = 1 ] || [ "$phoenix_only" = 1 ]; then no_list=1; fi
+
+    if [ -n "$sunbird" ]; then
+        group="Discord Phoenix (Sunbird)"
+        theme=0
+        plugin=0
+        first=0
+        if [ -f "$sunbird/themes/$THEME_FILE" ]; then theme=1; fi
+        if [ -f "$sunbird/plugins/$PHOENIX_PLUGIN" ]; then plugin=1; fi
+        if [ "$no_list" = 1 ] || [ "$theme$plugin" = 00 ]; then first=1; fi
+        add_item phoenix:theme "$group" "Theme, with its wallpaper and fonts" "$((first | theme))"
+        add_item phoenix:plugin "$group" "discord-rice plugin: applies the look, and the settings window" "$(((first | plugin) & !theme_only))"
+        if [ ! -f "$sunbird/plugins/$SHADER_PLUGIN.wasm" ]; then
+            on="$first"
+            if [ "$no_list" = 1 ]; then on="$((phoenix_only & !theme_only))"; fi
+            add_item phoenix:shader "$group" "$SHADER_PLUGIN: draws the wallpaper. Sunbird's own plugin, from its registry; it runs
+          native code in Discord, and Sunbird asks you about that itself" "$on"
+        fi
+        on="$first"
+        if [ -f "$sunbird/plugins/$QUESTS_PLUGIN.wasm" ]; then on=1; fi
+        add_item phoenix:quests "$group" "$QUESTS_PLUGIN: a quest board, opens with /quests" "$((on & !theme_only))"
+        add_item phoenix:questauto "$group" "$QUESTS_PLUGIN with its automation on: accepts, completes and claims Orb quests by
+          itself. Risky for your account" "$((quest_automation & !theme_only))"
+    fi
+
+    # the rice's plugins without the theme file: the theme was left out, or comes by the online link
+    userplugins="$(vencord_source_dir)/src/userplugins"
+    if [ "$no_list" = 0 ]; then
+        for plugin in $VENCORD_PLUGINS; do
+            if [ -d "$userplugins/$plugin" ]; then built=1; fi
+        done
+    fi
+    for i in "${!mod_names[@]}"; do
+        name="${mod_names[$i]}"
+        dir="${mod_dirs[$i]}"
+        if [ "$name" != BetterDiscord ]; then
+            other=1
+            on="$((!built))"
+            for theme in "${!mod_names[@]}"; do
+                if [ "${mod_names[$theme]}" = "$name" ] && [ -f "${mod_dirs[$theme]}/themes/$THEME_FILE" ]; then on=1; fi
+            done
+            # there can be two Vencord folders, one of them a Flatpak's
+            case "$seen" in *" $name "*) continue ;; esac
+            add_item "theme:$name" "$name" "Theme" "$on"
+        else
+            if [ -f "$dir/themes/$THEME_FILE" ]; then bd_theme=1; fi
+            for plugin in $BD_PLUGINS; do
+                if [ -f "$dir/plugins/$plugin.plugin.js" ]; then bd_there="$bd_there$plugin "; fi
+            done
+        fi
+        seen="$seen$name "
+    done
+    case "$seen" in
+        *" BetterDiscord "*)
+            first=0
+            if [ "$no_list" = 1 ] || [ "$bd_theme$bd_there" = "0 " ]; then first=1; fi
+            add_item theme:BetterDiscord BetterDiscord "Theme" "$((first | bd_theme))"
+            for plugin in $BD_PLUGINS; do
+                on="$first"
+                case "$bd_there" in *" $plugin "*) on=1 ;; esac
+                if [ "$theme_only" = 1 ] && [ "$plugin.plugin.js" != "$BD_UPDATER" ]; then on=0; fi
+                add_item "bd:$plugin" BetterDiscord "$(plugin_text "$plugin")" "$on"
+            done
+            ;;
+    esac
+
+    if [ "$phoenix_only" = 1 ] || [ "$theme_only" = 1 ]; then return 0; fi
+    if [ "$new_vencord" = 1 ]; then
+        group="Vencord (not here yet: it is downloaded and built from its source, which needs git and Node.js)"
+        add_item theme:Vencord "$group" "Vencord itself, with the theme" 1
+    elif [ "$want_plugins" = 1 ] || [ "$other" = 1 ]; then
+        group="Vencord plugins (Vencord is built from its source for these, which needs git and Node.js)"
+    else
+        return 0
+    fi
+    for plugin in $VENCORD_PLUGINS; do
+        on="$((want_plugins | new_vencord))"
+        if [ -d "$userplugins/$plugin" ]; then on=1; fi
+        add_item "vencord:$plugin" "$group" "$(plugin_text "$plugin")" "$on"
+    done
+    text="Orion: somebody else's plugin, completes Discord Quests by itself. Risky for your account"
+    if [ -n "$(find_orion "$userplugins")" ]; then
+        orion_there=1
+        text="Orion, somebody else's plugin, is there already: update it"
+    fi
+    add_item orion "$group" "$text" "$want_orion"
+}
+orion_there=0
+
+# These are never ticked without being asked for by number.
+risky() { [ "$1" = orion ] || [ "$1" = phoenix:questauto ]; }
+
+# Shows the list and lets the ticks be changed by number. Sets $picked_how to "install", "quit", or "nobody"
+# when there is no terminal to ask on.
+picked_how="install"
+pick_items() {
+    local i group tick word answer all="a = everything"
+    if ! has_tty; then
+        picked_how="nobody"
+        return 0
+    fi
+    for i in "${!item_keys[@]}"; do
+        if risky "${item_keys[$i]}"; then all="a = everything but the risky ones"; fi
+    done
+    while :; do
+        step "What do you want to install?"
+        group=""
+        for i in "${!item_keys[@]}"; do
+            if [ "${item_groups[$i]}" != "$group" ]; then
+                group="${item_groups[$i]}"
+                printf '\n  \033[1m%s\033[0m\n' "$group"
+            fi
+            tick=" "
+            if [ "${item_on[$i]}" = 1 ]; then tick="x"; fi
+            printf '  %3d  [%s] %s\n' "$((i + 1))" "$tick" "${item_texts[$i]}"
+        done
+        printf '\n'
+        info "What is not ticked is left as it is; nothing is removed."
+        info "Type numbers to tick or untick (like 2 4), $all, n = nothing, q = quit."
+        printf '  Press Enter to install what is ticked: ' >/dev/tty
+        if ! IFS= read -r answer </dev/tty; then
+            picked_how="nobody"
+            return 0
+        fi
+        answer="$(printf '%s' "$answer" | tr ',;\t\r' '    ' | tr 'A-Z' 'a-z')"
+        if [ -z "${answer// /}" ]; then return 0; fi
+        set -f # what was typed is never a file name pattern
+        for word in $answer; do
+            case "$word" in
+                q)
+                    picked_how="quit"
+                    set +f
+                    return 0
+                    ;;
+                a | n)
+                    for i in "${!item_keys[@]}"; do
+                        if [ "$word" = n ]; then item_on[$i]=0; elif ! risky "${item_keys[$i]}"; then item_on[$i]=1; fi
+                    done
+                    ;;
+                *[!0-9]* | ????*) warn "'$word' is not in the list." ;;
+                *)
+                    i="$((10#$word - 1))"
+                    if [ "$i" -lt 0 ] || [ "$i" -ge "${#item_keys[@]}" ]; then
+                        warn "'$word' is not in the list."
+                    elif [ "${item_on[$i]}" = 1 ]; then
+                        item_on[$i]=0
+                    elif [ "${item_keys[$i]}" = orion ] && [ "$orion_there" = 0 ]; then
+                        if ask_orion; then item_on[$i]=1; fi
+                    elif [ "${item_keys[$i]}" = phoenix:questauto ]; then
+                        if ask_quest_automation; then item_on[$i]=1; fi
+                    else
+                        item_on[$i]=1
+                    fi
+                    ;;
+            esac
+        done
+        set +f
+    done
 }
 
 uninstall_all() {
@@ -990,73 +1332,83 @@ uninstall_all() {
 }
 
 printf '\033[1mdiscord-rice installer\033[0m\n'
-get_source
 find_mods
 sunbird="$(sunbird_home)"
 
 if [ "$uninstall" = 1 ]; then
+    get_source
     uninstall_all
     exit 0
 fi
 
-if [ -n "$sunbird" ]; then install_phoenix "$sunbird"; fi
-if [ "$phoenix_only" = 1 ] && [ -z "$sunbird" ]; then
-    warn "Found no Sunbird on this computer, so nothing was installed."
-    info "Install it first (https://github.com/sunbird-tools/sunbird#install), start Discord through it once,"
-    info "and run this again."
-    exit 0
-fi
-if [ "$phoenix_only" = 1 ] || { [ -n "$sunbird" ] && [ "${#mod_names[@]}" -eq 0 ] && [ "$want_plugins" = 0 ]; }; then
-    # Phoenix only: no reason to bring up Vencord, which doesn't load in it
-    step "Done"
-    phoenix_help
-    exit 0
+if [ "$phoenix_only" = 1 ]; then
+    if [ -z "$sunbird" ]; then
+        warn "Found no Sunbird on this computer, so nothing was installed."
+        info "Install it first (https://github.com/sunbird-tools/sunbird#install), start Discord through it once,"
+        info "and run this again."
+        exit 0
+    fi
+    mod_names=()
+    mod_dirs=()
+elif [ "${#mod_names[@]}" -eq 0 ] && [ "$theme_only" = 0 ] && { [ "$want_plugins" = 1 ] || [ -z "$sunbird" ]; }; then
+    # Plain Discord with no mod yet: this script can bring Vencord itself, as the build the plugins need. Not
+    # where there is Sunbird, unless asked for: Vencord doesn't load in Phoenix
+    new_vencord=1
 fi
 
-if [ "${#mod_names[@]}" -eq 0 ] && [ "$want_plugins" = 0 ] && [ "$theme_only" = 0 ]; then
-    # plain Discord with no mod yet: this script can bring Vencord itself, as the build the plugins need
-    info "Found no Vencord, Vesktop or BetterDiscord on this computer."
-    info "This script can set Vencord up for you: built from its source, with the discord-rice plugins in it."
-    info "That needs git and Node.js, which it offers to install if they are missing."
-    if ask_yes "  Set up Vencord with the theme and the plugins now?"; then want_plugins=1; fi
+list_items
+if [ "$theme_only" = 0 ] && [ "$want_plugins" = 0 ] && [ "$phoenix_only" = 0 ]; then
+    if [ "$new_vencord" = 1 ]; then
+        printf '\n'
+        info "Found no Vencord, Vesktop, BetterDiscord or Sunbird here. This script can set Vencord up for you."
+    fi
+    pick_items
+    if [ "$picked_how" = install ]; then chosen=1; fi
 fi
-if [ "${#mod_names[@]}" -eq 0 ] && [ "$want_plugins" = 0 ]; then
-    warn "Nothing was installed: there is no Vencord, Vesktop or BetterDiscord here to put the theme in."
-    info "To set up Vencord with the theme and the plugins without being asked anything, run:"
-    info "  curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | bash -s -- --plugins --install-tools"
-    info "Or install a mod yourself first (https://vencord.dev or https://betterdiscord.app) and run this again."
-    info "For Discord Phoenix that mod is Sunbird: https://github.com/sunbird-tools/sunbird#install"
+if [ "$picked_how" != quit ]; then
+    for i in "${!item_keys[@]}"; do
+        if [ "${item_on[$i]}" = 0 ]; then continue; fi
+        if [ "$picked_how" = nobody ]; then
+            # nobody to say yes: only copy files into the mods that are there
+            if [ "$new_vencord" = 1 ]; then continue; fi
+            case "${item_keys[$i]}" in vencord:* | orion | phoenix:shader | phoenix:quests) continue ;; esac
+        fi
+        picks="$picks${item_keys[$i]} "
+    done
+fi
+if [ "$picks" = " " ]; then
+    printf '\n'
+    warn "Nothing was installed."
+    if [ "${#mod_names[@]}" -eq 0 ] && [ -z "$sunbird" ]; then
+        info "There is no Vencord, Vesktop or BetterDiscord here to put the theme in."
+        info "To set up Vencord with the theme and the plugins without being asked anything, run:"
+        info "  curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | bash -s -- --plugins --install-tools"
+        info "Or install a mod yourself first (https://vencord.dev or https://betterdiscord.app) and run this again."
+        info "For Discord Phoenix that mod is Sunbird: https://github.com/sunbird-tools/sunbird#install"
+    fi
     exit 0
 fi
-if [ "${#mod_names[@]}" -eq 0 ]; then
+if picked phoenix:plugin && ! picked phoenix:theme && [ ! -f "$sunbird/themes/$THEME_FILE" ]; then
+    info "The Phoenix plugin shows its look through the theme file, so that comes with it."
+    picks="${picks}phoenix:theme "
+fi
+
+if picked phoenix:questauto && ! picked phoenix:quests; then picks="${picks}phoenix:quests "; fi
+
+get_source
+if [ -n "$sunbird" ]; then install_phoenix "$sunbird"; fi
+if [ "$new_vencord" = 1 ]; then
     # Vencord is about to be set up from source; its data folder is where the theme goes. That folder is
     # next to the settings folder of each Discord it is set up for (somewhere else for a Flatpak Discord)
-    no_mod_at_start=1
     find_targets
     for line in "${targets[@]}"; do
         IFS='|' read -r _ _ _ base _ <<<"$line"
         add_mod "Vencord" "$base/Vencord" || true
     done
     if [ "${#mod_names[@]}" -eq 0 ]; then add_mod "Vencord" "$(config_dirs | head -n 1)/Vencord"; fi
-else
-    info "Found: $(printf '%s, ' "${mod_names[@]}" | sed 's/, $//')"
 fi
-
 install_theme
-
-for_vencord=0
-for_bd=0
-for name in "${mod_names[@]}"; do
-    if [ "$name" = "BetterDiscord" ]; then for_bd=1; else for_vencord=1; fi
-done
-
-if [ "$for_vencord" = 1 ] && [ "$theme_only" = 0 ] && [ "$want_plugins" = 0 ]; then
-    printf '\n'
-    info "The plugins (settings window, folder looks, code block button, updater) are for Vencord."
-    info "They need Vencord built from its source, which this script can set up (needs git and Node.js)."
-    if ask "  Set up the plugins too?"; then want_plugins=1; fi
-fi
-if [ "$want_plugins" = 1 ] && [ "$theme_only" = 0 ]; then install_plugins; fi
+if [ "$new_vencord" = 1 ] || picked orion || picked_any vencord; then install_plugins; fi
 
 step "Done"
 if [ -n "$built_dir" ] && [ "$not_loaded" = 1 ]; then
@@ -1066,12 +1418,17 @@ elif [ -n "$built_dir" ]; then
     info "Fully restart Discord (quit it completely, then start it again)."
 fi
 if [ -n "$built_dir" ]; then
-    info "The plugins are on by default; the rice bowl button in the channel header opens the settings."
-    if [ "$flatpak_target" = 1 ] && [ "$plain_target" = 0 ]; then
+    if picked vencord:discordRice; then
+        info "The plugins are on by default; the rice bowl button in the channel header opens the settings."
+    fi
+    if ! picked vencord:riceUpdater.desktop; then
+        : # nothing looks for updates
+    elif [ "$flatpak_target" = 1 ] && [ "$plain_target" = 0 ]; then
         info "RiceUpdater keeps the theme file up to date from GitHub from now on. A Flatpak Discord can't build"
         info "Vencord, so for the plugins it tells you when GitHub has new ones: run this installer again then."
     else
-        info "RiceUpdater keeps the theme file and the plugins up to date from GitHub from now on."
+        info "RiceUpdater keeps the theme file and the plugins up to date from GitHub from now on. A plugin you"
+        info "left out stays out."
         if [ "$flatpak_target" = 1 ]; then
             info "The Flatpak Discord can't build Vencord, so in that one it only updates the theme, and tells you"
             info "when GitHub has new plugins: run this installer again then."
@@ -1082,17 +1439,16 @@ if [ -n "$built_dir" ]; then
         info "run this installer again with --orion to update it."
     fi
 fi
-if [ "$no_mod_at_start" = 1 ] && [ -z "$built_dir" ]; then
+if [ "$new_vencord" = 1 ] && [ -z "$built_dir" ]; then
     warn "Vencord was not set up, so Discord looks the same as before. See the messages above, then run this again."
-elif [ "$for_vencord" = 1 ]; then
+elif picked theme:Vencord || picked theme:Vesktop; then
     info "Vencord: turn the theme on under Settings > Vencord > Themes > discord-rice."
     if [ -z "$built_dir" ]; then
         info "Without the plugins the theme file does not update itself. For that, use the online link"
         info "from the README instead of the file, or run this again with --plugins."
     fi
 fi
-if [ "$for_bd" = 1 ]; then
-    info "BetterDiscord: turn on discord-rice under Settings > Themes, and the plugins under Settings >"
-    info "Plugins. DiscordRiceUpdater is the one that keeps the theme and the others up to date."
-fi
+if picked theme:BetterDiscord; then info "BetterDiscord: turn on discord-rice under Settings > Themes."; fi
+if picked_any bd; then info "BetterDiscord: turn on the plugins you picked under Settings > Plugins."; fi
+if picked bd:DiscordRiceUpdater; then info "DiscordRiceUpdater is the one that keeps the theme and the others up to date."; fi
 if [ -n "$sunbird" ]; then phoenix_help; fi
