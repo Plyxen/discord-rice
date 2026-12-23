@@ -2,7 +2,7 @@
  * @name discord-rice
  * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter.
  * @author Plyxen
- * @version 0.9.8
+ * @version 0.9.9
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -80,8 +80,9 @@
        light buttons, faint fills under the mouse. Links and the filled buttons are left to Sunbird, which
        works them out from "Accent". It leaves out switches, checkboxes, sliders and badges that are on, so
        those are set to that option here, or they stay in Discord's blue.
-       The selected channel is the old solid bar with dark words: --interactive-background-selected and
-       --interactive-text-active */
+       A selected row has a faint bar with light words, not the old solid bar with dark ones: Discord draws
+       a channel with new messages in the selected channel's colour (--interactive-text-active) too, with no
+       bar behind it, so dark words can't be read there */
     --content-inventory-overlay-text-secondary: #d6d6d6; --input-text-default: #d6d6d6;
     --input-text-error-default: #d6d6d6; --reaction-text-default: #d6d6d6; --text-default: #d6d6d6;
     --control-icon-only-icon-active: #d6d6d6; --control-icon-only-icon-hover: #d6d6d6; --icon-strong: #d6d6d6;
@@ -94,8 +95,8 @@
     --channel-text-area-placeholder: #808080; --chat-text-muted: #808080; --input-placeholder-text-default: #808080;
     --text-muted: #808080; --interactive-text-muted: #808080; --header-secondary: #a3a3a3; --gradient-progress-pill-background: #808080; --icon-muted: #808080;
     --interactive-muted: #808080; --spine-default: #808080; --button-outline-primary-text: #fafafa;
-    --reaction-text-reacted-default: #fafafa; --interactive-background-selected: #a3a3a3;
-    --interactive-text-active: #141414; --message-background-hover: #ffffff08; --background-mod-muted: #ffffff0f;
+    --reaction-text-reacted-default: #fafafa; --interactive-background-selected: #ffffff24;
+    --interactive-text-active: #fafafa; --message-background-hover: #ffffff08; --background-mod-muted: #ffffff0f;
     --background-mod-subtle: #ffffff0f; --control-icon-only-background-hover: #ffffff0f;
     --interactive-background-hover: #ffffff0f; --reaction-background-default: #ffffff0f;
     --user-profile-background-hover: #ffffff0f; --user-profile-overlay-background-hover: #ffffff0f;
@@ -303,10 +304,6 @@ BalanceWidgetPill > Clickable > div { margin-right: 96px; } /* the Quests page's
 #guild-header-row { border-color: var(--rice-line); border-width: 0 0 1px 0; }
 /* category names a step brighter than the channels under them */
 #mh.kchannel-list.*kcat-* { color: #ebebeb; }
-/* Discord paints every selected row with the same colour, and only a channel's name can be made dark. So
-   the rows of the DM list get their bar repainted faint ("::box" is what a part paints), and their words
-   stay light, as a selected DM is in the old theme */
-#dm-item #el::box, #dm-friends-row::box { background: #ffffff1f; }
 #member-list-aside { background: #00000000; border-color: var(--rice-line); border-width: 0 0 0 1px; }
 
 /* the user panel: flat, under the channel list only, with a line above it. 72px is the server list's
@@ -314,9 +311,9 @@ BalanceWidgetPill > Clickable > div { margin-right: 96px; } /* the Quests page's
 #user-panels-host { left: 72px; bottom: 0; padding-right: 56px; }
 #user-panels { background: #00000000; border-radius: 0; border-color: var(--rice-line); border-width: 1px 1px 0 0; padding-left: 0; padding-right: 0; }
 /* room for the name: narrower arrows next to the mute and deafen buttons, and no spare room at the sides.
-   Their hover fill is the selected channel's bar colour; tinted faint, it is a hover like any other */
+   Their hover fill is the selected row's bar colour; tinted fainter, it is a hover like any other */
 #mute-chevron, #deafen-chevron { width: 16px; }
-#mute-button div, #deafen-button div { background-tint: #ffffff0f; }
+#mute-button div, #deafen-button div { background-tint: #ffffff6a; }
 #account-row { gap: 0; padding-left: 4px; padding-right: 2px; }
 
 /* the chat bar: a prompt on the wallpaper, with a line above it */
@@ -348,6 +345,13 @@ GiftIcon > div { display: var(--param-gift); }
 #user-settings-content { background: #141414; } /* the page on the right */
 #user-settings-search { background: #ffffff0a; }
 #user-settings-close { background: #14141400; }
+/* a floating window like the dialogs below: one thin frame around both panes, the page's title in a slim bar */
+#layer-trap-user-settings > #*-scrim > #* > div { border: 1px solid #ffffff33; border-radius: 8px; overflow: hidden; }
+#user-settings-sidebar-landmark { border-color: var(--rice-line); border-width: 0 1px 0 0; }
+#user-settings-search { border: 1px solid #ffffff1f; }
+#layer-trap-user-settings > #*-scrim > #* > #el > #el > #el:first-child { height: 37px; min-height: 37px; padding-top: 0; padding-bottom: 0; border-color: var(--rice-line); border-width: 0 0 1px 0; }
+#user-settings-close { width: 26px; height: 26px; }
+#user-settings-close svg { width: 16px; height: 16px; }
 
 /* ---- floating windows: dialogs, right-click and dropdown menus. A thin light border, the small
    corners (8px here is the corner size: Sunbird scales a rule's corners with --radius-scale) and a dark
@@ -362,11 +366,6 @@ GiftIcon > div { display: var(--param-gift); }
 #mana-modal-content > div > div > #el > #el { margin-top: -7px; margin-right: -8px; }
 #mana-modal-content > div > div > #el > #el svg { width: 16px; height: 16px; }
 #mana-modal-content > div > div > #el > div:not([id]) { border-color: var(--rice-line); border-width: 1px 0 0 0; padding-top: 12px; padding-bottom: 12px; }
-/* a list's selected row (the quick search's top hit, say): Discord paints it in the selected bar's colour
-   (--interactive-background-selected) and its words in the dim text colour, which is the same colour, so it
-   looked like a blank bar. "::box" is what the row paints; tinted faint, it is a selection you can read. A
-   selector ending in ::box may only name IDs, so * stands for the levels between the panel and its rows */
-#mana-modal-content > * > * > #el > * > * > #el::box { background-tint: #ffffff1f; }
 #overlay-trap-* > div > div > #el, #overlay-trap-* ScaleFade > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }
 /* the emoji, sticker and GIF picker: its own dialog, the same box as a dialog or menu */
 #emoji-picker-dialog { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }

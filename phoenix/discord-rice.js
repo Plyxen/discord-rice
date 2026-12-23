@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.9.8
+// @version 0.9.9
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -44,7 +44,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.9.8";
+const PLUGIN_VERSION = "0.9.9";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -289,7 +289,7 @@ function colours() {
   const green = "#6bbc89";
   const yellow = "#d2af67";
   const bar = tint(0.877, 0.09, "#d6d6d6");
-  const channelBar = tint(0.716, 0.09, "#a3a3a3");
+  const selected = options.colours === "custom" ? `${tint(0.716, 0.09, "")}4d` : "#ffffff24";
   const link = tint(0.84, 0.1, "#bacde1");
   const each = (/** @type {string} */ stem) => ["default", "hover", "active"].map(state => `${stem}-${state}`);
   /** @type {[colour: string, names: string[]][]} */
@@ -302,9 +302,11 @@ function colours() {
     [faint, ["channel-text-area-placeholder", "chat-text-muted", "input-placeholder-text-default", "text-muted", "interactive-text-muted", "gradient-progress-pill-background", "icon-muted", "interactive-muted", "spine-default"]],
     [link, ["mention-foreground", "text-brand", "text-feedback-info", "text-link"]],
     [bright, ["button-outline-primary-text", "reaction-text-reacted-default"]],
-    // the selected channel: the old theme's solid bar with dark words on it
-    [channelBar, ["interactive-background-selected"]],
-    [ink, ["interactive-text-active"]],
+    // the selected row, and the words Discord draws brightest: the selected channel, but also a channel with
+    // new messages and the settings list's current heading, which have no bar behind them. So those words
+    // must be light, and the bar faint enough to read them on, unlike the old theme's solid one
+    [selected, ["interactive-background-selected"]],
+    [bright, ["interactive-text-active"]],
     // what lights up under the mouse and when pressed
     ["#ffffff08", ["message-background-hover"]],
     [hover, ["background-mod-muted", "background-mod-subtle", "control-icon-only-background-hover", "interactive-background-hover", "reaction-background-default", "user-profile-background-hover", "user-profile-overlay-background-hover"]],
@@ -373,9 +375,6 @@ function colours() {
 // the look, as Sunbird's theme rules, for when the theme file can't show it. The names after # are Discord's own and can change with an update:
 // a rule whose name is gone does nothing, and the rest keeps working.
 
-// The selected channel is the old theme's solid bar with dark words. Discord paints every selected row with
-// the same colour, and only a channel's name can be made dark, so the rows of the DM list get their bar
-// repainted faint ("::box" is what a part paints): there the words stay light.
 function lookCss() {
   const hide = (/** @type {boolean} */ hidden, /** @type {string} */ selector) =>
     hidden ? `${selector} { display: none; }\n` : "";
@@ -523,7 +522,7 @@ ${drag}
 ${dots}
 #win-minimize:hover, #win-maximize:hover, #win-close:hover { background: #00000000; }
 
-#workspace { background: #000000${dim}; }
+#workspace { background: ${quickWallpaper() === "missing" ? "#141414" : `#000000${dim}`}; }
 
 #rail-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; }
 ${servers}
@@ -532,13 +531,12 @@ ${folders}
 #sidebar-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; border-radius: 0; }
 #guild-header-row { border-color: var(--rice-line); border-width: 0 0 1px 0; }
 #mh.kchannel-list.*kcat-* { color: #ebebeb; }
-#dm-item #el::box, #dm-friends-row::box { background: #ffffff1f; }
 #member-list-aside { background: #00000000; border-color: var(--rice-line); border-width: 0 0 0 1px; }
 
 #user-panels-host { left: 72px; bottom: 0; padding-right: 56px; }
 #user-panels { background: #00000000; border-radius: 0; border-color: var(--rice-line); border-width: 1px 1px 0 0; padding-left: 0; padding-right: 0; }
 #mute-chevron, #deafen-chevron { width: 16px; }
-#mute-button div, #deafen-button div { background-tint: #ffffff0f; }
+#mute-button div, #deafen-button div { background-tint: #ffffff6a; }
 #account-row { gap: 0; padding-left: 4px; padding-right: 2px; }
 
 #composer-area { padding: 0; margin: 0; }
@@ -554,17 +552,19 @@ ${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(
 #user-settings-search { background: #ffffff0a; }
 #user-settings-close { background: #14141400; }
 #layer-trap-user-settings > #*-scrim > #* > div > div { background: #141414; }
+/* and it is a floating window like the dialogs: one thin frame around both panes, the page's title in a slim bar */
+#layer-trap-user-settings > #*-scrim > #* > div { border: 1px solid #ffffff33; border-radius: 8px; overflow: hidden; }
+#user-settings-sidebar-landmark { border-color: var(--rice-line); border-width: 0 1px 0 0; }
+#user-settings-search { border: 1px solid #ffffff1f; }
+#layer-trap-user-settings > #*-scrim > #* > #el > #el > #el:first-child { height: 37px; min-height: 37px; padding-top: 0; padding-bottom: 0; border-color: var(--rice-line); border-width: 0 0 1px 0; }
+#user-settings-close { width: 26px; height: 26px; }
+#user-settings-close svg { width: 16px; height: 16px; }
 
 #mana-modal-content > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; overflow: hidden; }
 #mana-modal-content > div > div > #el > #mh.0.0.0.0 { border-color: var(--rice-line); border-width: 0 0 1px 0; padding: 7px 100px 7px 14px; margin: -24px -80px 0 -24px; }
 #mana-modal-content > div > div > #el > #el { margin-top: -7px; margin-right: -8px; }
 #mana-modal-content > div > div > #el > #el svg { width: 16px; height: 16px; }
 #mana-modal-content > div > div > #el > div:not([id]) { border-color: var(--rice-line); border-width: 1px 0 0 0; padding-top: 12px; padding-bottom: 12px; }
-/* a list's selected row (the quick search's top hit, say): Discord paints it in the selected bar's colour
-   (--interactive-background-selected) and its words in the dim text colour, which is the same colour, so it
-   looked like a blank bar. "::box" is what the row paints; tinted faint, it is a selection you can read. A
-   selector ending in ::box may only name IDs, so * stands for the levels between the panel and its rows */
-#mana-modal-content > * > * > #el > * > * > #el::box { background-tint: #ffffff1f; }
 #overlay-trap-* > div > div > #el, #overlay-trap-* ScaleFade > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }
 #emoji-picker-dialog { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }
 #emoji-picker-trap, #emoji-picker { background: #121212f2; }
@@ -650,6 +650,13 @@ function wallpaperLine() {
  * holds the block: "set" with these numbers, "other" with others, or "missing".
  */
 function wallpaperState() {
+  const quick = quickWallpaper();
+  if (via !== "file" || quick === "unknown") return quick;
+  return quick === "missing" ? "file" : "over";
+}
+
+/** Whether Quick CSS holds the wallpaper block: "set", "other", "missing", or "unknown" when it can't be read. */
+function quickWallpaper() {
   let quick = "";
   try {
     quick = phoenix.themes?.quickCss() ?? "";
@@ -657,7 +664,6 @@ function wallpaperState() {
     return "unknown";
   }
   const block = quick.includes("@shader background");
-  if (via === "file") return block ? "over" : "file";
   const plain = (/** @type {string} */ text) => text.replace(/\s+/g, " ").trim();
   if (plain(quick).includes(plain(wallpaperCss()))) return "set";
   return block ? "other" : "missing";
@@ -679,7 +685,7 @@ let showCalls = null;
  * wallpaper for as long as it is open.
  */
 function ownForWindow() {
-  return Boolean(panel);
+  return Boolean(panel) && !["missing", "unknown"].includes(quickWallpaper());
 }
 
 function apply() {
@@ -1406,10 +1412,12 @@ function body() {
   if (tab === "wallpaper") {
     const state = wallpaperState();
     const note = {
-      file: "the wallpaper comes from the theme file. darken, blur and grain act at once, and there is nothing to paste.",
+      file:
+        "the wallpaper comes from the theme file. darken, blur and grain act at once, and there is nothing to paste. " +
+        "this window is drawn plainly, because Sunbird would drop the wallpaper for its own layout. to have both, put the wallpaper into Quick CSS too:",
       over:
         "Sunbird's Quick CSS still holds a wallpaper block, and it goes over the theme file's: blur and grain stay as that block has them. " +
-        "quit Discord, take the quick_css line out of themes.json (one folder above the themes folder), and they follow the sliders below.",
+        "quit Discord, take the quick_css line out of themes.json (one folder above the themes folder), and they follow the sliders below, but this window is then drawn plainly.",
       set: "the wallpaper block is in Sunbird's Quick CSS, with the blur and grain below.",
       other: "Sunbird's Quick CSS holds a wallpaper block with another blur or grain, or another wallpaper. to use the ones below, put a new line in place of the old one:",
       missing: "Sunbird's Quick CSS has no wallpaper block yet, so the window is plain dark. to put it there:",
@@ -1423,7 +1431,7 @@ function body() {
           (whyOwn ? ` (a block, because ${whyOwn}.)` : "");
     // Sunbird keeps its Quick CSS in a file and has no box for it, and it writes that file while Discord runs
     const steps =
-      state === "missing" || state === "other"
+      state === "file" || state === "missing" || state === "other"
         ? [
             "1. press copy the wallpaper line, then quit Discord all the way, from its tray icon too.",
             "2. open themes.json in a text editor. it is one folder above the themes folder.",
@@ -1445,10 +1453,10 @@ function body() {
       },
       { label: "check again", onPress: redraw },
     ];
-    if (via !== "file") {
+    if (via !== "file" || state === "file") {
       buttons.unshift({
         label: "copy the wallpaper line",
-        primary: state !== "set",
+        primary: state !== "set" && state !== "file",
         onPress: () => {
           phoenix.ui.copy(wallpaperLine());
           phoenix.ui.toast("copied. it goes into themes.json, with Discord closed");
