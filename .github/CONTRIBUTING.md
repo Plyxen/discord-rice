@@ -38,7 +38,7 @@ Discord's native app has its own files, in `phoenix/`, for [Sunbird](https://git
 - When the theme file changes, raise its `@version`, the same number at the end of its `@description` (the only part a plugin can read), and `THEME_VERSION` in the plugin. The plugin then tells people to run the installer again, so change the theme file only when it is worth that.
 - An update that asks for another permission is refused by Sunbird until the plugin is installed again.
 - Sunbird's rules are not CSS in a browser: only part of CSS works, and a rule finds a part of the window by the name Discord gave it. Sunbird's [element rules](https://github.com/sunbird-tools/sunbird/blob/main/docs/element-rules.md) page says what does. A rule it can't use is left out, with a line in its log.
-- `fonts/discord-rice-icons.ttf` and `fonts/discord-rice-tiles.ttf` are built by `tools/build-icons.py`, so don't edit them.
+- `fonts/discord-rice-icons-2.ttf` and `fonts/discord-rice-tiles-2.ttf` are built by `tools/build-icons.py`, so don't edit them. Sunbird reads a font file once per name and can't update one, so a changed font gets a new number in its name.
 - The phone theme, `discord-rice-phone.theme.css`, is colours only.
 - Say which versions of Discord and Sunbird you tried it on. A theme file reaches people only when they run the installer again.
 

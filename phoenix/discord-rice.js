@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.10.0
+// @version 0.10.1
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -44,12 +44,12 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.10.0";
+const PLUGIN_VERSION = "0.10.1";
 // The version of discord-rice.theme.css this plugin was made with. Sunbird updates the plugin by itself, and
 // has no way to update a theme file, so the plugin says when that one is behind.
-const THEME_VERSION = "0.10.0";
+const THEME_VERSION = "0.10.1";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
-// The drawings in fonts/discord-rice-icons.ttf, in the order of their characters (U+E000 onwards). The file is
+// The drawings in fonts/discord-rice-icons-2.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
 const ICONS = [
   "folder", "arch", "alpine", "artix", "cachyos", "debian", "endeavouros", "fedora", "garuda", "gentoo",
@@ -419,12 +419,18 @@ function lookCss() {
   // 72px, so its rows move 10px to the left as one (the folder tiles and the line under the home button
   // have no names of their own to move them by). Server pictures are 40px and folders 48px, 8px apart,
   // with the home button 6px from the top.
-  // The tiles under the home button and the folders are characters of a font (fonts/discord-rice-tiles.ttf:
+  // The tiles under the home button and the folders are characters of a font (fonts/discord-rice-tiles-2.ttf:
   // U+E000 a 48px tile with 16px corners, U+E001 a 40px one with 12px), not boxes: Sunbird shrinks every
-  // corner under 24px with the corner size, a rule's own too, and leaves text alone. Text is drawn a
-  // twelfth of its size higher than its box, hence the "top" of each
+  // corner under 24px with the corner size, a rule's own too, and leaves text alone.
+  // The first versions of the two fonts sit next to an older theme file, and Sunbird can't update a font.
+  // Discord 2.0.101652 draws those a twelfth of their size higher than their box, hence "raised"; a newer
+  // Discord doesn't, and there they sit that much too low until the installer is run again
+  const oldFonts = themeFileBehind();
+  const fontFile = oldFonts ? "" : "-2";
+  const fontName = oldFonts ? "" : " 2";
+  const raised = (/** @type {number} */ size) => (oldFonts ? size / 12 : 0);
   const tile = (/** @type {number} */ size) =>
-    `content: "${size === 48 ? "\ue000" : "\ue001"}"; position: absolute; left: 0; top: ${size / 12}px; color: #ffffff0f; font-family: "discord-rice tiles"; font-size: ${size}px; line-height: ${size}px;`;
+    `content: "${size === 48 ? "\ue000" : "\ue001"}"; position: absolute; left: 0; top: ${raised(size)}px; color: #ffffff0f; font-family: "discord-rice tiles${fontName}"; font-size: ${size}px; line-height: ${size}px;`;
   const servers = options.narrowServers
     ? `#app-body { margin-left: -20px; }
 #rail-nav { left: 20px; width: 52px; min-width: 52px; max-width: 52px; }
@@ -461,7 +467,7 @@ function lookCss() {
   const home =
     options.homeIcon !== "discord" && ICONS.indexOf(options.homeIcon) > 0
       ? `#home #home-face node { display: none; }
-#home #mana-tooltip-hover::after { content: "${icon(options.homeIcon)}"; position: absolute; left: 8px; top: ${options.narrowServers ? 10 : 17}px; font-family: "discord-rice icons"; font-size: 24px; line-height: 24px; }
+#home #mana-tooltip-hover::after { content: "${icon(options.homeIcon)}"; position: absolute; left: 8px; top: ${(options.narrowServers ? 8 : 15) + raised(24)}px; font-family: "discord-rice icons${fontName}"; font-size: 24px; line-height: 24px; }
 #home #mana-tooltip-hover { color: #d6d6d6; }
 #home #mana-tooltip-hover:hover { color: #fafafa; }`
       : "";
@@ -484,7 +490,7 @@ function lookCss() {
 #folder::icon { color: #bfbfbf; }`
       : `#folder > div:not([id]) node { position: absolute; left: -200px; }
 ${folderTile}
-#folder #mana-tooltip-hover::after { content: "${icon("folder")}"; position: absolute; left: 15.5px; top: 15px; color: #bfbfbf; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }`;
+#folder #mana-tooltip-hover::after { content: "${icon("folder")}"; position: absolute; left: 15.5px; top: ${oldFonts ? 15 : 14}px; color: #bfbfbf; font-family: "discord-rice icons${fontName}"; font-size: 20px; line-height: 20px; }`;
   // dialogs and menus (the rules at the end) are the old theme's floating windows: a thin light
   // border, the small corners (written as 8px: Sunbird scales a rule's corners with the corner size) and a
   // dark tint, without the blur, which rules can't do. A dialog is a terminal window like the rice's own:
@@ -516,8 +522,8 @@ ${colours()}
 
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-Regular.ttf"); }
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-SemiBold.ttf"); }
-@font-face { font-family: "discord-rice icons"; src: url("fonts/discord-rice-icons.ttf"); }
-@font-face { font-family: "discord-rice tiles"; src: url("fonts/discord-rice-tiles.ttf"); }
+@font-face { font-family: "discord-rice icons${fontName}"; src: url("fonts/discord-rice-icons${fontFile}.ttf"); }
+@font-face { font-family: "discord-rice tiles${fontName}"; src: url("fonts/discord-rice-tiles${fontFile}.ttf"); }
 ${font}
 
 #workspace > #app-title { position: absolute; top: 0; right: -20px; width: ${reserved + 20}px; height: 48px; background: #00000000; padding: 0; margin: 0; }

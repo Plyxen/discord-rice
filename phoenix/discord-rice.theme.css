@@ -1,8 +1,8 @@
 /**
  * @name discord-rice
- * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter. (0.10.0)
+ * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter. (0.10.1)
  * @author Plyxen
- * @version 0.10.0
+ * @version 0.10.1
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -35,7 +35,7 @@
    - discord-rice-wallpaper.jpg, the wallpaper. Put any PNG or JPEG there under that name for another one.
      It is drawn by Sunbird's shader-background plugin; without it the surfaces are solid dark grey
    - fonts/Iosevka-Regular.ttf and fonts/Iosevka-SemiBold.ttf. Without them Discord keeps its own font
-   - fonts/discord-rice-icons.ttf (the home logo and the folder icon) and fonts/discord-rice-tiles.ttf (the
+   - fonts/discord-rice-icons-2.ttf (the home logo and the folder icon) and fonts/discord-rice-tiles-2.ttf (the
      tiles behind them). Without them those buttons are empty
 
    The "@param" lines above are the options. Sunbird shows them in Settings > Sunbird > Themes, behind the
@@ -199,8 +199,8 @@
 /* ---- font: Iosevka everywhere. The two files sit in the fonts folder next to this file ---- */
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-Regular.ttf"); }
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-SemiBold.ttf"); }
-@font-face { font-family: "discord-rice icons"; src: url("fonts/discord-rice-icons.ttf"); }
-@font-face { font-family: "discord-rice tiles"; src: url("fonts/discord-rice-tiles.ttf"); }
+@font-face { font-family: "discord-rice icons 2"; src: url("fonts/discord-rice-icons-2.ttf"); }
+@font-face { font-family: "discord-rice tiles 2"; src: url("fonts/discord-rice-tiles-2.ttf"); }
 @font-face { font-family: "gg sans"; src: local("Iosevka"); }
 @font-face { font-family: "gg sans mono"; src: local("Iosevka"); }
 
@@ -270,20 +270,20 @@ BalanceWidgetPill > Clickable > div { margin-right: 96px; } /* the Quests page's
 
 /* the tiles behind the home logo and the folder icon. Sunbird multiplies every corner a rule gives by
    "Corner size", so a tile with the old theme's own corners (12px on the 40px home button, 16px on a 48px
-   folder) cannot be a box with a border-radius. Each is one character of fonts/discord-rice-tiles.ttf,
+   folder) cannot be a box with a border-radius. Each is one character of fonts/discord-rice-tiles-2.ttf,
    \e001 and \e000, drawn at the tile's size: a character keeps its shape */
-#home #mana-tooltip-hover::before { content: ""; position: absolute; left: 0; top: 3.33px; color: #ffffff0f; font-family: "discord-rice tiles"; font-size: 40px; line-height: 40px; }
+#home #mana-tooltip-hover::before { content: ""; position: absolute; left: 0; top: 0; color: #ffffff0f; font-family: "discord-rice tiles 2"; font-size: 40px; line-height: 40px; }
 #home #mana-tooltip-hover:hover { background: #00000000; }
 
 /* the home button: a distro logo in place of Discord's, brighter while the mouse is on it. (The old theme
    also turns it once; Sunbird's rules cannot turn anything.) "node" is every box inside that is not a
-   container, here Discord's own icon. The logos are characters of fonts/discord-rice-icons.ttf: \e001 arch,
+   container, here Discord's own icon. The logos are characters of fonts/discord-rice-icons-2.ttf: \e001 arch,
    \e002 alpine, \e003 artix, \e004 cachyos, \e005 debian, \e006 endeavouros, \e007 fedora, \e008 garuda,
    \e009 gentoo, \e00a kali, \e00b manjaro, \e00c mint, \e00d nixos, \e00e nobara, \e00f opensuse,
    \e010 popos, \e011 tux, \e012 ubuntu, \e013 void, \e014 zorin. The rule below holds arch's; for another
    logo the plugin has a list. Delete these rules and the two above for Discord's own logo */
 #home #home-face node { display: none; }
-#home #mana-tooltip-hover::after { content: ""; position: absolute; left: 8px; top: 10px; font-family: "discord-rice icons"; font-size: 24px; line-height: 24px; }
+#home #mana-tooltip-hover::after { content: ""; position: absolute; left: 8px; top: 8px; font-family: "discord-rice icons 2"; font-size: 24px; line-height: 24px; }
 #home #mana-tooltip-hover { color: #d6d6d6; }
 #home #mana-tooltip-hover:hover { color: #fafafa; }
 
@@ -293,13 +293,13 @@ BalanceWidgetPill > Clickable > div { margin-right: 96px; } /* the Quests page's
    not hidden: Discord lights an open folder up in its own colour under the mouse, and paints that light
    12px big in the corner when its box has no size */
 #folder > div:not([id]) node { position: absolute; left: -200px; }
-#folder #hover::before { content: ""; position: absolute; left: 12px; top: 4px; color: #ffffff0f; font-family: "discord-rice tiles"; font-size: 48px; line-height: 48px; }
+#folder #hover::before { content: ""; position: absolute; left: 12px; top: 0; color: #ffffff0f; font-family: "discord-rice tiles 2"; font-size: 48px; line-height: 48px; }
 /* an open folder shows its icon straight on the grey its servers sit on, as in the old theme. It sits deeper
    in the list than a closed one: under three nameless boxes or more, not two. A rule for something drawn,
    like the tile, may only go by names, so the tile hangs in a box of its own, the 72px wide one that watches
    for the mouse, and that box is see-through in an open folder */
 #rail-list div:not([id]) > div:not([id]) > div:not([id]) > #folder #hover { opacity: 0; }
-#folder #mana-tooltip-hover::after { content: ""; position: absolute; left: 15.5px; top: 15px; color: #bfbfbf; font-family: "discord-rice icons"; font-size: 20px; line-height: 20px; }
+#folder #mana-tooltip-hover::after { content: ""; position: absolute; left: 15.5px; top: 14px; color: #bfbfbf; font-family: "discord-rice icons 2"; font-size: 20px; line-height: 20px; }
 #sidebar-nav { border-color: var(--rice-line); border-width: 0 1px 0 0; border-radius: 0; }
 #guild-header-row { border-color: var(--rice-line); border-width: 0 0 1px 0; }
 /* category names a step brighter than the channels under them */
