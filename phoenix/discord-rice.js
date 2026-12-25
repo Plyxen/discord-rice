@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.10.1
+// @version 0.10.2
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -44,7 +44,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.10.1";
+const PLUGIN_VERSION = "0.10.2";
 // The version of discord-rice.theme.css this plugin was made with. Sunbird updates the plugin by itself, and
 // has no way to update a theme file, so the plugin says when that one is behind.
 const THEME_VERSION = "0.10.1";
@@ -502,6 +502,10 @@ ${folderTile}
   const dim = Math.round(Math.min(Math.max(options.dim, 0), 1) * 255)
     .toString(16)
     .padStart(2, "0");
+  // The look is see-through for the wallpaper under it. When a wallpaper isn't being drawn, Sunbird makes a
+  // look solid, but only one with a shader block: without this, all of Discord turned grey behind the rice
+  // window. The block is empty because shader-background draws the one in Quick CSS, not this one.
+  const solidWithoutWallpaper = quickWallpaper() === "missing" ? "" : "@shader background { }";
 
   return `:root {
     --bg-primary: #14141400;
@@ -596,6 +600,7 @@ ${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(
 #emoji-picker-dialog { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; }
 #emoji-picker-trap, #emoji-picker { background: #121212f2; }
 #chat-item > #msg { margin-left: 4px; border-radius: 11px; }
+${solidWithoutWallpaper}
 `;
 }
 
@@ -715,6 +720,32 @@ function ownForWindow() {
   return Boolean(panel) && !["missing", "unknown"].includes(quickWallpaper());
 }
 
+/** Whether this plugin has Sunbird put Iosevka in the place of Discord's font. */
+let fontHeld = false;
+
+/**
+ * Has Sunbird itself put Iosevka in the place of Discord's font, on top of the look's own @font-face lines.
+ * Sunbird forgets a look's font files whenever the look changes and reads them again a moment later. On
+ * Discord 2.0.101989 most text was seen to go back to Discord's font after the rice window closed, and to
+ * stay so. A font a plugin asks for is not forgotten when the look changes. Only with the theme file there:
+ * the fonts folder comes with it, and without the files Discord would fall back to a third font.
+ * @param {Phoenix.Themes} themes
+ */
+function holdFont(themes) {
+  const fonts = phoenix.fonts;
+  try {
+    if (!fonts || !fonts.supported()) return;
+    const wanted =
+      options.on && options.font === "iosevka" && themes.list().some(entry => entry.id === THEME_FILE);
+    if (wanted === fontHeld) return;
+    if (wanted) fonts.set({ main: "Iosevka", mono: "Iosevka" });
+    else fonts.clear();
+    fontHeld = wanted;
+  } catch (error) {
+    phoenix.log.warn(`discord-rice: font: ${error}`);
+  }
+}
+
 function apply() {
   const themes = phoenix.themes;
   if (!themes || !themes.supported()) {
@@ -722,6 +753,7 @@ function apply() {
     return;
   }
   const before = via;
+  holdFont(themes);
   try {
     if (!options.on) {
       via = "off";
