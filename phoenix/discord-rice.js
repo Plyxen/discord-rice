@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.10.3
+// @version 0.10.4
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -44,11 +44,11 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.10.3";
+const PLUGIN_VERSION = "0.10.4";
 // The version of discord-rice.theme.css this plugin was made with. Sunbird updates the plugin by itself, but a
 // theme file only when it came from its link and "Auto-update themes" is on, so the plugin says when that one is
 // behind.
-const THEME_VERSION = "0.10.2";
+const THEME_VERSION = "0.10.3";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons-2.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -587,9 +587,11 @@ ${folders}
 #composer-scroller::before { content: "❯"; position: absolute; left: 14px; top: 16px; color: #d6d6d6; font-family: "Iosevka"; font-size: 18px; font-weight: 600; line-height: 20px; }
 
 ${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(options.hideGift, "GiftIcon > div")}${hide(options.hideApps, "#apps")}${hide(options.hideSticker, "#sticker")}${hide(options.hideStore, "#dm-nitro-row, #dm-shop-row, #dm-quests")}${hide(options.hideQuestBar, "#quest-bar")}${hide(options.hideAddServer, "#rail-add")}${hide(options.hideDiscover, "#rail-discover")}${hide(options.hideVideoCall, "#tb-video-call")}
-/* the two call buttons in a DM's header trade places, so without the camera its empty place is at the outer end */
-#tb-voice-call { position: relative; left: 39px; }
-#tb-video-call { position: relative; left: -39px; }
+/* the start of a DM's header: the call button in the camera's place, the rice bowl in the call button's, and the
+   camera, when it shows, in front of both. The bowl is there on a Sunbird that puts plugin buttons in DMs */
+#tb-voice-call { position: relative; left: 40px; }
+#tb-video-call { position: relative; left: -80px; }
+#sunbird-header-dm-* { position: relative; left: -200px; }
 #user-settings-* { background: #181818; }
 #user-settings-content-anchor, #user-settings-content { background: #141414; }
 #user-settings-search { background: #ffffff0a; }

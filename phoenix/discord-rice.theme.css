@@ -1,8 +1,8 @@
 /**
  * @name discord-rice
- * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter. (0.10.2)
+ * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter. (0.10.3)
  * @author Plyxen
- * @version 0.10.2
+ * @version 0.10.3
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -337,9 +337,11 @@ GiftIcon > div { display: var(--param-gift); }
 #rail-add { display: var(--param-addserver); }
 #rail-discover { display: var(--param-discover); }
 #tb-video-call { display: var(--param-videocall); }
-/* the two call buttons in a DM's header trade places, so without the camera its empty place is at the outer end */
-#tb-voice-call { position: relative; left: 39px; }
-#tb-video-call { position: relative; left: -39px; }
+/* the start of a DM's header: the call button in the camera's place, the rice bowl in the call button's, and the
+   camera, when it shows, in front of both. The bowl is there on a Sunbird that puts plugin buttons in DMs */
+#tb-voice-call { position: relative; left: 40px; }
+#tb-video-call { position: relative; left: -80px; }
+#sunbird-header-dm-* { position: relative; left: -200px; }
 
 /* ---- the settings window. Its panes use the chat's see-through surfaces, so without these rules the
    chat shows through its text. The window's own box comes first: the right pane's title bar is part of it,
