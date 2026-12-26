@@ -1,8 +1,8 @@
 /**
  * @name discord-rice
- * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter. (0.10.1)
+ * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter. (0.10.2)
  * @author Plyxen
- * @version 0.10.1
+ * @version 0.10.2
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -21,6 +21,7 @@
  * @param questbar select none|show Quest bar above your name
  * @param addserver select show|none Add a server button
  * @param discover select show|none Discover button
+ * @param videocall select none|show Video call button in DMs
  */
 
 /* A theme for Sunbird (github.com/sunbird-tools/sunbird), a third-party mod for Discord Phoenix. It does
@@ -335,6 +336,10 @@ GiftIcon > div { display: var(--param-gift); }
 #quest-bar { display: var(--param-questbar); }
 #rail-add { display: var(--param-addserver); }
 #rail-discover { display: var(--param-discover); }
+#tb-video-call { display: var(--param-videocall); }
+/* the two call buttons in a DM's header trade places, so without the camera its empty place is at the outer end */
+#tb-voice-call { position: relative; left: 39px; }
+#tb-video-call { position: relative; left: -39px; }
 
 /* ---- the settings window. Its panes use the chat's see-through surfaces, so without these rules the
    chat shows through its text. The window's own box comes first: the right pane's title bar is part of it,

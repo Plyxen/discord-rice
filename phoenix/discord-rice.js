@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.10.2
+// @version 0.10.3
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -9,9 +9,9 @@
 // betterdiscord.
 //
 // What it does: it applies the discord-rice look, and puts a button in the channel header that opens the
-// discord-rice window, where every switch acts at once (about, look, wallpaper, hide, servers). It asks for one
-// permission, http, and uses it for one thing: the folder pictures, which Discord loads from this project's
-// page on GitHub. It cannot read messages or use your account.
+// discord-rice window, where every switch acts at once (about, look, wallpaper, hide, servers). /rice opens it
+// too, in any chat. It asks for one permission, http, and uses it for one thing: the folder pictures, which
+// Discord loads from this project's page on GitHub. It cannot read messages or use your account.
 //
 // The look reaches Sunbird in one of two ways, and the plugin picks:
 //
@@ -44,10 +44,11 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.10.2";
-// The version of discord-rice.theme.css this plugin was made with. Sunbird updates the plugin by itself, and
-// has no way to update a theme file, so the plugin says when that one is behind.
-const THEME_VERSION = "0.10.1";
+const PLUGIN_VERSION = "0.10.3";
+// The version of discord-rice.theme.css this plugin was made with. Sunbird updates the plugin by itself, but a
+// theme file only when it came from its link and "Auto-update themes" is on, so the plugin says when that one is
+// behind.
+const THEME_VERSION = "0.10.2";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons-2.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -101,6 +102,7 @@ const DEFAULTS = {
   hideSticker: false,
   hideBell: true,
   hideInbox: true,
+  hideVideoCall: true,
   hideCalls: false,
   hideAddServer: false,
   hideDiscover: false,
@@ -145,6 +147,12 @@ function notInFile() {
   return missing;
 }
 
+/**
+ * The options a theme file may lack: the file is used without them. They came after the first files that people
+ * have, and going without one of these is better than going without the file, which holds the wallpaper.
+ */
+const LATER_OPTIONS = ["videocall"];
+
 /** The theme file's options, by their names there, for what is chosen here. */
 function fileOptions() {
   const shown = (/** @type {boolean} */ hidden) => (hidden ? "none" : "show");
@@ -164,6 +172,7 @@ function fileOptions() {
     questbar: shown(options.hideQuestBar),
     addserver: shown(options.hideAddServer),
     discover: shown(options.hideDiscover),
+    videocall: shown(options.hideVideoCall),
   };
 }
 
@@ -223,7 +232,7 @@ function applyFile(themes) {
       return false;
     }
     const held = new Map(themes.params(THEME_FILE).map(param => [param.name, param.value]));
-    const wanted = Object.entries(fileOptions());
+    const wanted = Object.entries(fileOptions()).filter(([name]) => held.has(name) || !LATER_OPTIONS.includes(name));
     const old = wanted.filter(([name]) => !held.has(name)).map(([name]) => name);
     if (old.length) {
       whyOwn = `the ${THEME_FILE} in Sunbird's themes folder is an older one (no ${old.join(", ")} option)`;
@@ -577,7 +586,10 @@ ${folders}
 #composer-scroller { padding-left: 30px; }
 #composer-scroller::before { content: "❯"; position: absolute; left: 14px; top: 16px; color: #d6d6d6; font-family: "Iosevka"; font-size: 18px; font-weight: 600; line-height: 20px; }
 
-${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(options.hideGift, "GiftIcon > div")}${hide(options.hideApps, "#apps")}${hide(options.hideSticker, "#sticker")}${hide(options.hideStore, "#dm-nitro-row, #dm-shop-row, #dm-quests")}${hide(options.hideQuestBar, "#quest-bar")}${hide(options.hideAddServer, "#rail-add")}${hide(options.hideDiscover, "#rail-discover")}
+${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(options.hideGift, "GiftIcon > div")}${hide(options.hideApps, "#apps")}${hide(options.hideSticker, "#sticker")}${hide(options.hideStore, "#dm-nitro-row, #dm-shop-row, #dm-quests")}${hide(options.hideQuestBar, "#quest-bar")}${hide(options.hideAddServer, "#rail-add")}${hide(options.hideDiscover, "#rail-discover")}${hide(options.hideVideoCall, "#tb-video-call")}
+/* the two call buttons in a DM's header trade places, so without the camera its empty place is at the outer end */
+#tb-voice-call { position: relative; left: 39px; }
+#tb-video-call { position: relative; left: -39px; }
 #user-settings-* { background: #181818; }
 #user-settings-content-anchor, #user-settings-content { background: #141414; }
 #user-settings-search { background: #ffffff0a; }
@@ -705,8 +717,8 @@ function quickWallpaper() {
 // applying
 
 /**
- * What is hidden through Sunbird's own switch, and the function that shows it again. The call buttons have
- * no name a rule could use, so they go this way.
+ * What is hidden through Sunbird's own switch, and the function that shows it again: both call buttons at once.
+ * The video call button alone goes by its name, with a rule.
  * @type {(() => void) | null}
  */
 let showCalls = null;
@@ -1543,7 +1555,14 @@ function body() {
       heading("channel header"),
       ...check("hideInbox", "inbox button"),
       ...check("hideBell", "notification bell", "right-click a channel for the same settings."),
-      ...check("hideCalls", "call buttons in DMs", "Sunbird hides voice and video together."),
+      ...check(
+        "hideVideoCall",
+        "video call button",
+        via === "file" && themeFileBehind()
+          ? "in DMs. this one needs the new theme file: run the installer again."
+          : "in DMs. voice call stays; turn your camera on once in the call.",
+      ),
+      ...check("hideCalls", "both call buttons", "in DMs, voice and video."),
       heading("chat bar"),
       ...check("hideGift", "gift button"),
       ...check("hideApps", "apps button", "the apps / activities launcher."),
@@ -1736,6 +1755,22 @@ const removeButton = phoenix.ui.addHeaderButton({
   onPress: openPanel,
 });
 
+// Sunbird puts header buttons after the member list's, which a direct message doesn't have, so /rice opens the
+// window from any chat. Nothing is sent: a command that returns nothing sends nothing.
+/** @type {(() => void) | null} */
+let removeCommand = null;
+try {
+  removeCommand = phoenix.commands.register({
+    name: "rice",
+    description: "Open or close the discord-rice window",
+    execute: () => {
+      openPanel();
+    },
+  });
+} catch (error) {
+  phoenix.log.info(`discord-rice: no /rice on this Sunbird: ${error}`);
+}
+
 phoenix.settings.define({
   open: {
     type: "button",
@@ -1790,6 +1825,7 @@ if (store.get("welcomed") !== true) {
 phoenix.onUnload(() => {
   sizeWatch++;
   removeButton();
+  if (removeCommand) removeCommand();
   if (panel) panel.close();
   panel = null;
   if (showCalls) showCalls();

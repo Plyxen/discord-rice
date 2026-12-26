@@ -1,14 +1,14 @@
 [
   {
     "name": "discord-rice",
-    "version": "0.10.2",
+    "version": "0.10.3",
     "description": "discord-rice on Phoenix: the look, and the discord-rice window that sets it",
     "platform": [
       "desktop"
     ],
     "format": "js",
     "url": "https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/discord-rice.js",
-    "sha256": "97584358f5a704e99dff5721aea8f7f05c9a484baef1a663bef321fb5cb4de97"
+    "sha256": "a97c86bba27d22fedceb416850df0f23c7ca5f4683de17f100f4d039ee509185"
   },
   {
     "name": "discord-quests",
