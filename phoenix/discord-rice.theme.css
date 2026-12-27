@@ -362,9 +362,10 @@ GiftIcon > div { display: var(--param-gift); }
 #user-settings-sidebar-footer { padding-left: 9px; padding-right: 9px; }
 #*-category-anchor-* > #el > #el > #mh.* { position: relative; }
 #*-category-anchor-* > #el > #el > #mh.*::before { content: "#"; position: absolute; left: -20px; top: 0; color: #808080; font-size: 20px; line-height: 24px; }
-/* Discord makes it as big as a small window: this leaves room around it, and the page follows. Its height can only
-   be cut here, so in a big window a faint line of Discord's own frame is left just below it */
-#layer-trap-user-settings { padding: 0 24px; }
+/* Discord makes it as big as a small window: this leaves room around it, and the page follows. The room at the sides
+   is a border in the colour of --background-scrim, because Discord's dimming gets as narrow as the window. The
+   height can only be cut here, so in a big window a faint line of Discord's own frame is left just below it */
+#layer-trap-user-settings { border-width: 0 24px; border-color: #000000b3; }
 #layer-trap-user-settings > #*-scrim > #* > #el { max-height: 97%; padding-bottom: 27px; background: #141414e0; }
 #layer-trap-user-settings > #*-scrim > #* > #el::before { content: "SETTINGS"; position: absolute; left: 0; bottom: 0; width: 84px; height: 26px; padding: 4px 0 0 13px; background: var(--param-accent); color: #141414; font-size: 13px; line-height: 18px; font-weight: 600; }
 #layer-trap-user-settings > #*-scrim > #* > #el::after { content: "esc close"; position: absolute; left: 84px; right: 0; bottom: 0; height: 26px; padding: 4px 0 0 14px; border-color: var(--rice-line); border-width: 1px 0 0 0; color: #808080; font-size: 13px; line-height: 18px; }
