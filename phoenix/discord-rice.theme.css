@@ -1,8 +1,8 @@
 /**
  * @name discord-rice
- * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter. (0.10.4)
+ * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter. (0.10.5)
  * @author Plyxen
- * @version 0.10.4
+ * @version 0.10.5
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -264,6 +264,11 @@ BalanceWidgetPill > Clickable > div { margin-right: 96px; } /* the Quests page's
 #app-body { margin-left: -20px; }
 #rail-nav { left: 20px; width: 52px; min-width: 52px; max-width: 52px; border-color: var(--rice-line); border-width: 0 1px 0 0; }
 #rail, #rail-list { width: 52px; min-width: 52px; max-width: 52px; }
+/* Discord keeps room for the user card at the end of both lists. The card is not over the servers here, so they go on to
+   the bottom of the window; the channels and DMs stop at the card's line instead of behind it. The room grows with the
+   card, so in a call the servers stop a little earlier */
+#rail { position: absolute; top: 0; bottom: -83px; left: 0; height: auto; }
+#sidebar-nav { padding-bottom: 7px; }
 #rail-list > div:not([id]) { margin-left: -10px; margin-top: 4px; }
 #rail-list #mana-tooltip-hover { width: 40px; height: 40px; }
 #folder #mana-tooltip-hover { width: 48px; height: 48px; }

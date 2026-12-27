@@ -1,14 +1,14 @@
 [
   {
     "name": "discord-rice",
-    "version": "0.10.5",
+    "version": "0.10.6",
     "description": "discord-rice on Phoenix: the look, and the discord-rice window that sets it",
     "platform": [
       "desktop"
     ],
     "format": "js",
     "url": "https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/discord-rice.js",
-    "sha256": "f2dbbb899ffa4c19156463ead2756acda6ebec69c4827dd1db107ec978b5c9d3"
+    "sha256": "1dadd74ccfebec9963d4bc901a55ce7f5d5f3fcca2ed35fbaf591732113e6482"
   },
   {
     "name": "hide-channel",
