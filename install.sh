@@ -29,8 +29,9 @@
 #      newest release is downloaded from GitHub and checked against the checksum GitHub lists. Its
 #      automation stays off unless you tick it: Auto-accept, Auto-complete and Auto-claim are three lines, set the
 #      way you tick them (see --help).
+#      hide-channel, also in the menu, is a small plugin of this project that hides single channels.
 #      Automatic updates: adds this project's list to Sunbird's plugin repositories, so Sunbird gets newer
-#      versions of the rice plugin and discord-quests when Discord starts. The theme file it can't update.
+#      versions of these plugins when Discord starts. The theme file it can't update.
 #
 # With plain Discord and no mod at all, it offers step 3 straight away: that brings Vencord too. Where
 # Discord came from a package (pacman, apt, dnf) or is a Flatpak for the whole system, only an
@@ -50,6 +51,7 @@ VENCORD_REPO="https://github.com/Vendicated/Vencord"
 ORION_REPO="https://github.com/nyxxbit/discord-quest-completer"
 ORION_FOLDER="discord-quest-completer" # the folder name Orion's own guide uses
 PHOENIX_PLUGIN="discord-rice.js"
+HIDE_PLUGIN="hide-channel.js"
 PHOENIX_WALLPAPER="discord-rice-wallpaper.jpg"
 SHADER_PLUGIN="shader-background" # Sunbird's own plugin that draws a theme's wallpaper
 SUNBIRD_REGISTRY="https://plugins.sunbird.tools"
@@ -1103,6 +1105,7 @@ set_plugin_source() { # Sunbird's folder, the plugin
 add_updates() { # Sunbird's folder
     local names=() name ok=1
     if [ -f "$1/plugins/$PHOENIX_PLUGIN" ]; then names+=("discord-rice"); fi
+    if [ -f "$1/plugins/$HIDE_PLUGIN" ]; then names+=("hide-channel"); fi
     if [ -f "$1/plugins/$QUESTS_PLUGIN.wasm" ]; then names+=("$QUESTS_PLUGIN"); fi
     if [ "${#names[@]}" -eq 0 ]; then return 0; fi
     if ! has_updates "$1"; then add_json_entry "$1/repos.json" "[" "\"$PLUGIN_INDEX\"" || ok=0; fi
@@ -1167,6 +1170,11 @@ install_phoenix() { # Sunbird's folder
         cp "$from/$PHOENIX_PLUGIN" "$plugins/"
         info "Sunbird: plugin discord-rice"
     fi
+    if picked phoenix:hide; then
+        backup_edited "$plugins/$HIDE_PLUGIN" "$from/$HIDE_PLUGIN" "Sunbird" "plugin"
+        cp "$from/$HIDE_PLUGIN" "$plugins/"
+        info "Sunbird: plugin hide-channel"
+    fi
     if picked phoenix:quests; then get_quests_plugin "$plugins/$QUESTS_PLUGIN.wasm"; fi
     if picked phoenix:updates; then add_updates "$1"; fi
     if quest_automation_picked; then set_quest_automation "$1"; fi
@@ -1210,7 +1218,7 @@ phoenix_help() {
 
 uninstall_phoenix() { # Sunbird's folder
     local file font
-    local files=("themes/$THEME_FILE" "themes/$THEME_FILE.bak" "plugins/$PHOENIX_PLUGIN" "plugins/$PHOENIX_PLUGIN.bak" "plugins/$QUESTS_PLUGIN.wasm" "storage/discord-rice.json")
+    local files=("themes/$THEME_FILE" "themes/$THEME_FILE.bak" "plugins/$PHOENIX_PLUGIN" "plugins/$PHOENIX_PLUGIN.bak" "plugins/$HIDE_PLUGIN" "plugins/$HIDE_PLUGIN.bak" "plugins/$QUESTS_PLUGIN.wasm" "storage/discord-rice.json" "storage/hide-channel.json")
     for font in "$src"/phoenix/fonts/*.ttf; do files+=("themes/fonts/$(basename "$font")"); done
     if cmp -s "$src/phoenix/$PHOENIX_WALLPAPER" "$1/themes/$PHOENIX_WALLPAPER"; then
         files+=("themes/$PHOENIX_WALLPAPER")
@@ -1271,10 +1279,13 @@ list_items() {
         if [ -f "$sunbird/plugins/$QUESTS_PLUGIN.wasm" ]; then on=1; fi
         add_item phoenix:quests "$group" "$QUESTS_PLUGIN: a quest board, opens with /quests" "$((on & !theme_only))"
         on="$first"
+        if [ -f "$sunbird/plugins/$HIDE_PLUGIN" ]; then on=1; fi
+        add_item phoenix:hide "$group" "hide-channel: right-click a channel to hide it from the list" "$((on & !theme_only))"
+        on="$first"
         if has_updates "$sunbird"; then on=1; fi
         # a plugin from before 0.10 was installed when this could not be picked yet, so it was not left out
         if head -n 5 "$sunbird/plugins/$PHOENIX_PLUGIN" 2>/dev/null | grep -q '^// @version 0\.[0-9]\.'; then on=1; fi
-        add_item phoenix:updates "$group" "Automatic updates: Sunbird gets newer versions of these two plugins from
+        add_item phoenix:updates "$group" "Automatic updates: Sunbird gets newer versions of these plugins from
           this project's list on GitHub when Discord starts" "$((on & !theme_only))"
         on="$((quest_automation & !theme_only))"
         add_item phoenix:autoaccept "$group" "Auto-accept: $QUESTS_PLUGIN accepts Orb quests for you. Risky for your account" "$on"
@@ -1796,7 +1807,7 @@ if [ "$picked_how" != quit ]; then
         if [ "$picked_how" = nobody ]; then
             # nobody to say yes: only copy files into the mods that are there
             if [ "$new_vencord" = 1 ]; then continue; fi
-            case "${item_keys[$i]}" in vencord:* | orion | phoenix:shader | phoenix:quests | phoenix:updates) continue ;; esac
+            case "${item_keys[$i]}" in vencord:* | orion | phoenix:shader | phoenix:quests | phoenix:hide | phoenix:updates) continue ;; esac
         fi
         picks="$picks${item_keys[$i]} "
     done

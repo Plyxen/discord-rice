@@ -1,14 +1,25 @@
 [
   {
     "name": "discord-rice",
-    "version": "0.10.4",
+    "version": "0.10.5",
     "description": "discord-rice on Phoenix: the look, and the discord-rice window that sets it",
     "platform": [
       "desktop"
     ],
     "format": "js",
     "url": "https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/discord-rice.js",
-    "sha256": "935fb8b5c0eda6560aadd6fbee07a32bde7e6065ec95dfe1578c4ed1f082fc96"
+    "sha256": "e5c7c0b8d0bd4a4aabeac99ba5108c07eb093437d8f52d64b75279b3bea1339a"
+  },
+  {
+    "name": "hide-channel",
+    "version": "0.1.0",
+    "description": "Right-click a channel to hide it from a server's channel list",
+    "platform": [
+      "desktop"
+    ],
+    "format": "js",
+    "url": "https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/hide-channel.js",
+    "sha256": "76080dae1e7679d57bf1d4f8579507d7a3b83900d981e83cfbe50bc39e301ead"
   },
   {
     "name": "discord-quests",

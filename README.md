@@ -346,6 +346,16 @@ The installer's menu has [discord-quests](https://github.com/Plyxen/discord-ques
 
 **Its automation is three lines of its own**, never ticked by themselves: **Auto-accept** accepts Orb quests for you, **Auto-complete** completes the accepted ones without you playing or watching, by telling Discord that you did, and **Auto-claim** claims the reward. Each asks once more when you tick it. Discord has been restricting accounts for quest automation since April 2026, so that part is between you and your account. If you tick any of them, all three are set the way you ticked them, so the ones you leave out are turned off; with none ticked they stay as they are. Discord has to be closed for this step, because Sunbird writes the same settings file while it runs; the installer waits for you. The switches are also in Sunbird's settings, under **Plugins → Discord Quests**.
 
+### Hide Channel on Phoenix
+
+`hide-channel` is a small plugin of its own, also in the installer's menu. Right-click a channel in a server and pick **Hide Channel**, and it leaves the list. To get it back, right-click the server's icon and pick **Hidden Channels**. It only changes what your own Discord shows: nothing changes on the server, and nobody else sees a difference. A hidden channel is away altogether, so it has no unread mark until you show it again. Categories and threads can't be hidden, only the channels themselves.
+
+It doesn't need the rice. To get only this plugin, paste this in Sunbird under **Plugins → Install from URL**:
+
+```
+https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/hide-channel.js
+```
+
 ### Install on Phoenix by hand
 
 The installer does nothing you can't do yourself. After installing Sunbird, in Discord's settings under **Sunbird**:
@@ -364,7 +374,7 @@ The installer does nothing you can't do yourself. After installing Sunbird, in D
 
 ### Update on Phoenix
 
-**The plugins update by themselves** if **Automatic updates** was ticked in the installer. That adds [this project's plugin list](phoenix/sunbird-plugins.json) to Sunbird's plugin repositories, and Sunbird then gets newer versions of the rice plugin and `discord-quests` from it when Discord starts, checked against the checksums in the list. Sunbird 0.8.7 and older show a banner to press first; newer ones install by themselves while **Auto-update Sunbird on launch** is on. An update that asks for more permissions than the plugin has is refused. To stop it, remove the repository in Sunbird's **Plugin Catalog**. Without the installer, add it there with **Add Repository** and install both from it:
+**The plugins update by themselves** if **Automatic updates** was ticked in the installer. That adds [this project's plugin list](phoenix/sunbird-plugins.json) to Sunbird's plugin repositories, and Sunbird then gets newer versions of the rice plugin, `hide-channel` and `discord-quests` from it when Discord starts, checked against the checksums in the list. Sunbird 0.8.7 and older show a banner to press first; newer ones install by themselves while **Auto-update Sunbird on launch** is on. An update that asks for more permissions than the plugin has is refused. To stop it, remove the repository in Sunbird's **Plugin Catalog**. Without the installer, add it there with **Add Repository** and install them from it:
 
 ```
 https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/sunbird-plugins.json
@@ -382,7 +392,7 @@ Sunbird updates itself when it starts, and updates for `shader-background` and t
 
 ### Remove it from Phoenix
 
-Run the installer with `-Uninstall -Phoenix` (`--uninstall --phoenix`), or without `-Phoenix` to remove the rice from every mod. It takes `discord-quests` out too, and leaves Sunbird itself, `shader-background` and a wallpaper of your own. Then restart Discord.
+Run the installer with `-Uninstall -Phoenix` (`--uninstall --phoenix`), or without `-Phoenix` to remove the rice from every mod. It takes `hide-channel` and `discord-quests` out too, and leaves Sunbird itself, `shader-background` and a wallpaper of your own. Then restart Discord.
 
 By hand:
 

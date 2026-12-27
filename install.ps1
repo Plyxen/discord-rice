@@ -32,8 +32,9 @@
          newest release is downloaded from GitHub and checked against the checksum GitHub lists. Its
          automation stays off unless you tick it: Auto-accept, Auto-complete and Auto-claim are three lines, set
          the way you tick them (see -QuestAutomation).
+         hide-channel, also in the menu, is a small plugin of this project that hides single channels.
          Automatic updates: adds this project's list to Sunbird's plugin repositories, so Sunbird gets newer
-         versions of the rice plugin and discord-quests when Discord starts. The theme file it can't update.
+         versions of these plugins when Discord starts. The theme file it can't update.
 
     Run it again whenever you like: it replaces what it installed and leaves everything else alone. A
     theme file you edited yourself is kept next to the new one as .bak.
@@ -110,6 +111,7 @@ $OrionState = $null # 'added' or 'updated' when this run brought Orion in, 'pres
 $OrionDir = $null
 $OrionBefore = $null # the commit Orion was at before this run updated it
 $PhoenixPlugin = 'discord-rice.js'
+$HidePlugin = 'hide-channel.js'
 $PhoenixWallpaper = 'discord-rice-wallpaper.jpg'
 $ShaderPlugin = 'shader-background' # Sunbird's own plugin that draws a theme's wallpaper
 $SunbirdRegistry = 'https://plugins.sunbird.tools'
@@ -553,6 +555,7 @@ function Test-Updates([string]$Sunbird) {
 function Add-Updates([string]$Sunbird) {
     $names = @()
     if (Test-Path (Join-Path $Sunbird "plugins\$PhoenixPlugin")) { $names += 'discord-rice' }
+    if (Test-Path (Join-Path $Sunbird "plugins\$HidePlugin")) { $names += 'hide-channel' }
     if (Test-Path (Join-Path $Sunbird "plugins\$QuestsPlugin.wasm")) { $names += $QuestsPlugin }
     if (-not $names) { return }
     try {
@@ -629,6 +632,12 @@ function Install-Phoenix([string]$Source, $Homes) {
             Copy-Item -Path $plugin -Destination $plugins -Force
             Info 'Sunbird: plugin discord-rice'
         }
+        if (Test-Picked 'phoenix:hide') {
+            $plugin = Join-Path $from $HidePlugin
+            Backup-Edited (Join-Path $plugins $HidePlugin) (Get-GitId $plugin) 'Sunbird' 'plugin'
+            Copy-Item -Path $plugin -Destination $plugins -Force
+            Info 'Sunbird: plugin hide-channel'
+        }
         if (Test-Path (Join-Path $plugins $PhoenixPlugin)) { $script:HasPhoenixPlugin = $true }
         if (Test-Picked 'phoenix:quests') { Get-QuestsPlugin (Join-Path $plugins "$QuestsPlugin.wasm") }
         if (Test-Picked 'phoenix:updates') { Add-Updates $sunbird }
@@ -673,7 +682,7 @@ function Show-PhoenixHelp {
 function Uninstall-Phoenix([string]$Source, $Homes) {
     foreach ($sunbird in $Homes) {
         $themes = Join-Path $sunbird 'themes'
-        $files = @("themes\$ThemeFile", "themes\$ThemeFile.bak", "plugins\$PhoenixPlugin", "plugins\$PhoenixPlugin.bak", "plugins\$QuestsPlugin.wasm", 'storage\discord-rice.json')
+        $files = @("themes\$ThemeFile", "themes\$ThemeFile.bak", "plugins\$PhoenixPlugin", "plugins\$PhoenixPlugin.bak", "plugins\$HidePlugin", "plugins\$HidePlugin.bak", "plugins\$QuestsPlugin.wasm", 'storage\discord-rice.json', 'storage\hide-channel.json')
         $files += Get-ChildItem (Join-Path $Source 'phoenix\fonts') -Filter '*.ttf' | ForEach-Object { "themes\fonts\$($_.Name)" }
         $wallpaper = Join-Path $themes $PhoenixWallpaper
         if (Test-Path $wallpaper) {
@@ -918,10 +927,12 @@ function Get-Items($Homes, $Mods, [bool]$NewVencord) {
         }
         $quests = [bool]($Homes | Where-Object { Test-Path (Join-Path $_ "plugins\$QuestsPlugin.wasm") })
         Add-Item 'phoenix:quests' $group "$($QuestsPlugin): a quest board, opens with /quests" (($first -or $quests) -and -not $ThemeOnly)
+        $hide = [bool]($Homes | Where-Object { Test-Path (Join-Path $_ "plugins\$HidePlugin") })
+        Add-Item 'phoenix:hide' $group 'hide-channel: right-click a channel to hide it from the list' (($first -or $hide) -and -not $ThemeOnly)
         # a plugin from before 0.10 was installed when this could not be picked yet, so it was not left out
         $old = [bool]($Homes | Where-Object { (Test-Path (Join-Path $_ "plugins\$PhoenixPlugin")) -and (Get-Content (Join-Path $_ "plugins\$PhoenixPlugin") -TotalCount 5) -match '^// @version 0\.\d\.' })
         $on = ($first -or $old -or [bool]($Homes | Where-Object { Test-Updates $_ })) -and -not $ThemeOnly
-        Add-Item 'phoenix:updates' $group "Automatic updates: Sunbird gets newer versions of these two plugins from`n          this project's list on GitHub when Discord starts" $on
+        Add-Item 'phoenix:updates' $group "Automatic updates: Sunbird gets newer versions of these plugins from`n          this project's list on GitHub when Discord starts" $on
         Add-Item 'phoenix:autoaccept' $group "Auto-accept: $QuestsPlugin accepts Orb quests for you. Risky for your account" ($QuestAutomation -and -not $ThemeOnly)
         Add-Item 'phoenix:autocomplete' $group 'Auto-complete: it completes them without you playing. Risky for your account' ($QuestAutomation -and -not $ThemeOnly)
         Add-Item 'phoenix:autoclaim' $group 'Auto-claim: it claims the reward when one is done. Risky for your account' ($QuestAutomation -and -not $ThemeOnly)

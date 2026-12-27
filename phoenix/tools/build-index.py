@@ -1,6 +1,6 @@
 """Writes phoenix/sunbird-plugins.json, the list Sunbird reads to keep the plugins up to date.
 
-    python phoenix/tools/build-index.py            after every change to discord-rice.js
+    python phoenix/tools/build-index.py            after every change to a plugin
     python phoenix/tools/build-index.py --check    only says whether the list is right
 
 Sunbird installs a newer version only when its number is higher and the file has the checksum listed here, so
@@ -21,20 +21,20 @@ RAW = "https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/"
 QUESTS = "Plyxen/discord-quests"
 
 
-def rice():
+def plugin(name):
     # the repo has LF line ends, a checkout on Windows may have CRLF
-    source = (PHOENIX / "discord-rice.js").read_bytes().replace(b"\r\n", b"\n")
+    source = (PHOENIX / f"{name}.js").read_bytes().replace(b"\r\n", b"\n")
     header = dict(re.findall(r"^// @(\w+) (.+)$", source.decode("utf-8"), re.M))
     version = re.search(r'^const PLUGIN_VERSION = "([^"]+)";', source.decode("utf-8"), re.M)
-    if not version or version[1] != header["version"]:
+    if name == "discord-rice" and (not version or version[1] != header["version"]):
         sys.exit("discord-rice.js: @version and PLUGIN_VERSION are not the same")
     return {
-        "name": "discord-rice",
+        "name": name,
         "version": header["version"],
         "description": header["description"],
         "platform": ["desktop"],
         "format": "js",
-        "url": RAW + "discord-rice.js",
+        "url": f"{RAW}{name}.js",
         "sha256": hashlib.sha256(source).hexdigest(),
     }
 
@@ -65,7 +65,7 @@ def main():
     except OSError as error:
         board = next((each for each in there if each["name"] == "discord-quests"), None)
         print(f"discord-quests: GitHub could not be asked ({error}), its entry stays")
-    new = [rice()] + ([board] if board else [])
+    new = [plugin("discord-rice"), plugin("hide-channel")] + ([board] if board else [])
     if "--check" in sys.argv:
         if new != there:
             sys.exit("sunbird-plugins.json is not up to date: run phoenix/tools/build-index.py")
