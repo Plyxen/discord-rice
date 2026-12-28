@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.10.6
+// @version 0.10.7
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -44,7 +44,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.10.6";
+const PLUGIN_VERSION = "0.10.7";
 // The version of discord-rice.theme.css this plugin was made with. Sunbird updates the plugin by itself, but a
 // theme file only when it came from its link and "Auto-update themes" is on, so the plugin says when that one is
 // behind.
@@ -944,6 +944,20 @@ function windowBox() {
   return { width, height, narrow: width <= NARROW_WIDTH };
 }
 
+/**
+ * The corner that puts the rice window in the middle of Discord's window, or the top left one when the host
+ * can't say how big Discord's window is: a rule moves it from there (see windowCss).
+ * @returns {{ x: number, y: number }}
+ */
+function windowCorner() {
+  if (!windowPoints) return { x: 0, y: 0 };
+  const box = windowBox();
+  return {
+    x: Math.max(0, Math.round((windowPoints.width - box.width) / 2)),
+    y: Math.max(0, Math.round((windowPoints.height - box.height) / 2)),
+  };
+}
+
 /** The narrow window's state, for rows that stack their label above their buttons. */
 const narrowWindow = () => styled() && windowBox().narrow;
 /** A button of the window, as a rule names it. */
@@ -1080,7 +1094,7 @@ function field(/** @type {string} */ name, /** @type {string} */ description, bu
         `${row} { margin-top: ${narrow ? 32 : 14}px; padding-left: ${narrow ? 0 : NAMES}px; }
 ${row} > div { gap: ${gap}px; align-items: center; }
 ${look(index)}
-${words(`${button(index, 0)}::after`, name, narrow ? 0 : -NAMES - edge, narrow ? -18 : 2 - edge, `color: ${T2};`)}`,
+${words(`${button(index, 0)}::after`, name, narrow ? 0 : -NAMES - edge, narrow ? -18 : 2 - edge, `width: ${wide(name) + 4}px; color: ${T2};`)}`,
     },
   ];
   if (description) rows.push(faint(description, styled() && !narrow ? NAMES : 0, edge ? 5 : 6));
@@ -1666,8 +1680,8 @@ function chrome() {
  * (Sunbird keeps 12px around it, and its own title row above), and the page starts under the title bar,
  * right of the list of tabs.
  *
- * The first rule puts the window in the middle. A plugin can give Sunbird a corner for a window but can't
- * ask how big Discord's window is, so the box Sunbird places the window with is moved by a rule instead.
+ * The first rule puts the window in the middle on a Sunbird that can't say how big Discord's window is. Any
+ * other gets the corner from the plugin (see windowCorner), as this rule finds nothing since Sunbird 0.8.9.
  * That box has no name: it is found as a nameless box in the last of Discord's overlays, which is where
  * Sunbird keeps its windows. A toast is an overlay after that one, so while one shows the window waits in
  * the top left corner. Naming more than the last overlay would move Discord's own popouts too.
@@ -1678,14 +1692,24 @@ function windowCss() {
   const box = windowBox();
   const top = box.narrow ? BAR + NARROW_HEAD : BAR + 14;
   const left = box.narrow ? 22 : SIDE + 22;
+  const all = rows();
+  // the page's room under the title bar and above the status bar sits on its first and last row: as padding
+  // of the window it would be added to the height of the bars, and every page would scroll into empty space
+  const first = bar().length + 3;
   return `
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-Regular.ttf"); }
 @font-face { font-family: "Iosevka"; src: url("fonts/Iosevka-SemiBold.ttf"); }
-#workspace > div:not([id]) > div:not([id]):last-child > div:not([id]) { left: 50%; margin-left: -${box.width / 2}px; top: 50%; margin-top: -${box.height / 2}px; }
-${body} { width: ${box.width - 2}px; min-height: ${box.height - 2}px; margin: -${SUNBIRD_HEAD}px -12px -12px -12px; padding: ${top}px 22px ${STATUS + 22}px ${left}px; gap: 0; }
-${rows()
+${
+    windowPoints
+      ? ""
+      : `#workspace > div:not([id]) > div:not([id]):last-child > div:not([id]) { left: 50%; margin-left: -${box.width / 2}px; top: 50%; margin-top: -${box.height / 2}px; }`
+  }
+${body} { width: ${box.width - 2}px; min-height: ${box.height - 2}px; margin: -${SUNBIRD_HEAD}px -12px -12px -12px; padding: 0 22px 0 ${left}px; gap: 0; }
+${all
   .map((row, index) => (row.css ? row.css(`${body} > div:nth-child(${index + 1})`, index) : ""))
   .join("\n")}
+${body} > div:nth-child(${first}) { margin-top: ${top}px; }
+${body} > div:nth-child(${all.length - 1}) { padding-bottom: ${STATUS + 22}px; }
 `;
 }
 
@@ -1707,6 +1731,13 @@ function redraw() {
   }
 }
 
+/** Puts the laid-out window back in the middle. */
+function toMiddle() {
+  if (!panel || !styled()) return;
+  const { x, y } = windowCorner();
+  panel.move(x, y);
+}
+
 function openPanel() {
   if (panel) {
     closePanel();
@@ -1716,24 +1747,24 @@ function openPanel() {
   colourDraft = options.colour;
   resetArmed = false;
   readWindowSize();
-  // the laid-out window is put in the middle by its own rules. Sunbird still needs a corner for it, and
-  // lets a window be as tall as the room under that corner, so it is the highest one there is. The plain
-  // window opens where it was left
+  // the laid-out window goes in the middle. Sunbird lets a window be as tall as the room under its corner,
+  // which is always enough there. The plain window opens where it was left
+  const middle = windowCorner();
   const x = store.get("panelX");
   const y = store.get("panelY");
   panel = phoenix.ui.showFloatingPanel({
     ...chrome(),
     sections: sections(),
-    x: styled() ? 0 : typeof x === "number" ? x : undefined,
-    y: styled() ? 0 : typeof y === "number" ? y : undefined,
+    x: styled() ? middle.x : typeof x === "number" ? x : undefined,
+    y: styled() ? middle.y : typeof y === "number" ? y : undefined,
     onClose: () => {
       panel = null;
       apply();
     },
     onMove: (left, top) => {
       if (styled()) {
-        // a drag of the title bar moves nothing on screen, but would leave less room under the corner
-        if (panel) panel.move(0, 0);
+        // the laid-out window stays in the middle, as the old one did
+        toMiddle();
         return;
       }
       store.set("panelX", left);
@@ -1744,6 +1775,8 @@ function openPanel() {
   // route for an open window
   apply();
   updatePanel();
+  // with the theme file in use the window becomes the laid-out one only now
+  toMiddle();
   watchWindowSize();
 }
 
@@ -1755,9 +1788,12 @@ function watchWindowSize() {
   const step = () => {
     if (mine !== sizeWatch || !panel) return;
     const was = windowBox();
+    const from = windowCorner();
     readWindowSize();
     const now = windowBox();
     if (now.width !== was.width || now.height !== was.height || now.narrow !== was.narrow) redraw();
+    const at = windowCorner();
+    if (at.x !== from.x || at.y !== from.y) toMiddle();
     phoenix.sleep(250).then(step);
   };
   phoenix.sleep(250).then(step);
