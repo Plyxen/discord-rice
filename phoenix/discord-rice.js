@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.10.7
+// @version 0.10.8
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -44,7 +44,7 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.10.7";
+const PLUGIN_VERSION = "0.10.8";
 // The version of discord-rice.theme.css this plugin was made with. Sunbird updates the plugin by itself, but a
 // theme file only when it came from its link and "Auto-update themes" is on, so the plugin says when that one is
 // behind.
@@ -891,6 +891,8 @@ const WINDOW_HEIGHT = 600;
 const BAR = 37;
 const SIDE = 168;
 const NAMES = 125;
+/** Where a description starts when it is beside its tick box. */
+const BESIDE = 200;
 const STATUS = 25;
 /** Under this width the old window put its list of tabs above the page instead of beside it. */
 const NARROW_WIDTH = 620;
@@ -1026,7 +1028,7 @@ function heading(/** @type {string} */ name) {
   return {
     s: { type: "code", monospace: true, text: `── ${name}` },
     css: (row, index) =>
-      `${row} { margin-top: 24px; margin-bottom: -4px; }
+      `${row} { margin-top: ${compact() ? 20 : 24}px; margin-bottom: ${compact() ? 0 : -4}px; }
 ${bareCode(index, `color: ${T5};`)}
 #sunbird-code-${index}::after { content: ""; position: absolute; left: ${Math.round((name.length + 4) * 6.25)}px; right: 0; top: 9px; height: 1px; background: ${LINE}; }`,
   };
@@ -1054,7 +1056,14 @@ ${words(`#sunbird-code-${index}::after`, tab, 15, 0, `color: ${T1}; font-size: 1
 }
 
 /**
- * "[x] name": a tick box, with what it does under its name.
+ * Whether tick boxes have their description beside them instead of under them. The hide tab is a long list,
+ * and the window's title bar and list of tabs would scroll away with it: this way it needs no scrolling. The
+ * longest description takes 430px, so a window with less room keeps them under the names.
+ */
+const compact = () => tab === "hide" && styled() && !narrowWindow() && windowBox().width >= SIDE + 44 + BESIDE + 430;
+
+/**
+ * "[x] name": a tick box, with what it does under its name, or beside it in a long list (see compact).
  * @param {keyof typeof DEFAULTS} key
  * @returns {Row[]}
  */
@@ -1066,14 +1075,18 @@ function check(key, /** @type {string} */ name, /** @type {string} */ descriptio
     {
       s: { type: "buttons", buttons: [{ label: label(`${box} ${name}`), onPress: () => change(key, !on) }] },
       css: (row, index) =>
-        `${row} { margin-top: 10px; }
+        `${row} { margin-top: ${compact() ? 7 : 10}px; }
 ${blank(button(index, 0), wide(`${box} ${name}`), 19)}
 ${button(index, 0)}:hover { background: ${NONE}; }
 ${words(`${button(index, 0)}::before`, box, 0, 1, on ? `color: ${T1}; font-weight: 600;` : `color: ${T5};`)}
 ${words(`${button(index, 0)}::after`, name, 26, 1, `color: ${on ? T2 : T4};`)}`,
     },
   ];
-  if (description) rows.push(faint(description, styled() ? 26 : 0, styled() ? 2 : 0));
+  if (description && compact()) {
+    const { s } = faint(description);
+    // up beside the tick box, which is 19px high
+    rows.push({ s, css: row => `${row} { margin-top: -17px; margin-left: ${BESIDE}px; }\n${row} > div { color: ${T5}; }` });
+  } else if (description) rows.push(faint(description, styled() ? 26 : 0, styled() ? 2 : 0));
   return rows;
 }
 
@@ -1604,7 +1617,7 @@ function body() {
       ...check("hideQuestBar", "quests", "the card above your user panel."),
       ...check("hideStore", "nitro, shop, quests tabs", "the rows at the top of the DM list."),
       heading("server list"),
-      ...check("hideAddServer", "add a server button", "the + under your servers. invite links still work; untick to create a server."),
+      ...check("hideAddServer", "add a server button", "the + under your servers. invites still work; untick to create one."),
       ...check("hideDiscover", "discover button", "the compass under your servers."),
     ];
   }
