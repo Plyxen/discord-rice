@@ -12,14 +12,14 @@
   },
   {
     "name": "hide-channel",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "description": "Right-click a channel to hide it from a server's channel list",
     "platform": [
       "desktop"
     ],
     "format": "js",
     "url": "https://raw.githubusercontent.com/Plyxen/discord-rice/main/phoenix/hide-channel.js",
-    "sha256": "8fdc1a1c7c3c5dd94bfe4842d701ce397899c362cf457ceee932496ab4f5f131"
+    "sha256": "8f83fdd8d5fad5daaa93873b4d099f7c4cb010c9a06ddff0d4103cf70e75b5ff"
   },
   {
     "name": "discord-quests",

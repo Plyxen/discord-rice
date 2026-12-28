@@ -1,5 +1,5 @@
 // @description Right-click a channel to hide it from a server's channel list
-// @version 0.1.1
+// @version 0.1.2
 // @author Plyxen
 // @platform desktop
 // @permissions gateway discord-read
@@ -36,9 +36,18 @@ const title = (/** @type {Channel} */ channel) => (channel.type === 2 || channel
 const { channelDelete, channelUpdate, guildCreate, ready } = phoenix.gateway;
 const works = Boolean(channelDelete && channelUpdate);
 
-const takeAway = (/** @type {Channel} */ channel) => phoenix.enqueue(channelDelete, channel);
+/** Tells this Discord `event` for `channel`. Sunbird refuses a channel whose topic links somewhere Discord hasn't
+ *  shown this plugin since it started, so it goes without the topic then. Discord has it again after a restart. */
+function tell(/** @type {any} */ event, /** @type {Channel} */ channel) {
+  try {
+    phoenix.enqueue(event, channel);
+  } catch {
+    phoenix.enqueue(event, { ...channel, topic: null });
+  }
+}
+const takeAway = (/** @type {Channel} */ channel) => tell(channelDelete, channel);
 // an update and not a create: Discord marks a created channel as new
-const putBack = (/** @type {Channel} */ channel) => phoenix.enqueue(channelUpdate, channel);
+const putBack = (/** @type {Channel} */ channel) => tell(channelUpdate, channel);
 
 async function hide(/** @type {string} */ id) {
   if (hidden[id]) return;
