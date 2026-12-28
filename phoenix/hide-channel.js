@@ -1,5 +1,5 @@
 // @description Right-click a channel to hide it from a server's channel list
-// @version 0.1.0
+// @version 0.1.1
 // @author Plyxen
 // @platform desktop
 // @permissions gateway discord-read
@@ -12,7 +12,7 @@
 //
 // How it works: the plugin tells this Discord, and only this one, that the channel was deleted, so it leaves the
 // list. Nothing changes on the server, nobody else sees a difference, and Discord is sent nothing but a request
-// to read the channel. Showing it tells Discord the channel was created. A hidden channel is away altogether:
+// to read the channel. Showing it tells Discord the channel was changed, which puts it back. A hidden channel is away altogether:
 // no unread mark, and Discord does not treat it as a channel you have until you show it again.
 //
 // "gateway" is for that and for keeping channels hidden after a restart, "discord-read" for reading the channel
@@ -33,11 +33,12 @@ const save = () => phoenix.storage.set("hidden", hidden);
 const inGuild = (/** @type {string | undefined} */ guild) => Object.values(hidden).filter((channel) => channel.guild_id === guild);
 const title = (/** @type {Channel} */ channel) => (channel.type === 2 || channel.type === 13 ? "" : "#") + (channel.name || channel.id);
 
-const { channelDelete, channelCreate, channelUpdate, guildCreate, ready } = phoenix.gateway;
-const works = Boolean(channelDelete && channelCreate);
+const { channelDelete, channelUpdate, guildCreate, ready } = phoenix.gateway;
+const works = Boolean(channelDelete && channelUpdate);
 
 const takeAway = (/** @type {Channel} */ channel) => phoenix.enqueue(channelDelete, channel);
-const putBack = (/** @type {Channel} */ channel) => phoenix.enqueue(channelCreate, channel);
+// an update and not a create: Discord marks a created channel as new
+const putBack = (/** @type {Channel} */ channel) => phoenix.enqueue(channelUpdate, channel);
 
 async function hide(/** @type {string} */ id) {
   if (hidden[id]) return;
