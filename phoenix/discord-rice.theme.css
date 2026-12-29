@@ -1,8 +1,8 @@
 /**
  * @name discord-rice
- * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter. (0.10.5)
+ * @description The discord-rice look on Discord Phoenix, through Sunbird: one wallpaper behind tiled panes, thin lines, Iosevka, greyscale, no top bar and less clutter. (0.10.6)
  * @author Plyxen
- * @version 0.10.5
+ * @version 0.10.6
  * @source https://github.com/Plyxen/discord-rice
  * @mode dark
  * @image discord-rice-wallpaper.jpg
@@ -351,29 +351,30 @@ GiftIcon > div { display: var(--param-gift); }
 /* ---- the settings window. Its panes use the chat's see-through surfaces, so without these rules the
    chat shows through its text. The panes get no colour of their own: the window's box has the only one ---- */
 /* a floating window like the dialogs below: one thin frame around both panes, the page's title in a slim bar */
-#layer-trap-user-settings > #*-scrim > #* > div { border: 1px solid #ffffff33; border-radius: 8px; overflow: hidden; }
+#layer-trap-user-settings > #*-scrim > #* > #el, #layer-trap-user-settings #*-scrim > #* > div:not([id]) { padding-top: 0; border: 1px solid #ffffff33; border-radius: 8px 8px 0 0; overflow: hidden; background: #141414e0; }
 #user-settings-sidebar-landmark { border-color: var(--rice-line); border-width: 0 1px 0 0; }
-#layer-trap-user-settings > #*-scrim > #* > #el > #el > #el:first-child { height: 37px; min-height: 37px; padding-top: 0; padding-bottom: 0; border-color: var(--rice-line); border-width: 0 0 1px 0; }
+#layer-trap-user-settings > #*-scrim > #* > #el > #el > #el:first-child { border-color: var(--rice-line); border-width: 0 0 1px 0; }
 /* drawn like the rice's own window: one sheet that lets a little of the app through, a path over the
    list, tabs from edge to edge, a # in front of a page's sections and a status bar along the bottom */
 #user-settings-*, #layer-trap-user-settings > #*-scrim > #* > div > div { background: #14141400; }
 #user-settings-search { background: #ffffff0a; border: 1px solid #ffffff1f; }
 #user-settings-close { background: #14141400; width: 26px; height: 26px; margin-top: -3px; }
 #user-settings-close svg { width: 16px; height: 16px; }
-#user-settings-sidebar-landmark::before { content: "~/.config/discord/"; height: 37px; padding: 9px 16px 0 16px; border-color: var(--rice-line); border-width: 0 0 1px 0; color: #808080; font-size: 14px; line-height: 18px; }
+#user-settings-sidebar-landmark::before { content: "~/.config/discord/"; height: 49px; padding: 15px 16px 0 16px; border-color: var(--rice-line); border-width: 0 0 1px 0; color: #808080; font-size: 14px; line-height: 18px; }
 #user-settings-sidebar, #user-settings-sidebar-scroller { padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; }
 #user-settings-sidebar-scroller ButtonBase > #us-*, #user-settings-sidebar-scroller ButtonBase > #sunbird-* { border-radius: 0; height: 30px; min-height: 30px; padding-left: 8px; }
 #user-settings-sidebar-scroller > #*-list-item > #*-below { margin-left: 16px; }
 #user-settings-sidebar-footer { padding-left: 9px; padding-right: 9px; }
-#*-category-anchor-* > #el > #el > #mh.* { position: relative; }
-#*-category-anchor-* > #el > #el > #mh.*::before { content: "#"; position: absolute; left: -20px; top: 0; color: #808080; font-size: 20px; line-height: 24px; }
+#user-settings-content-anchor #settings-category-anchor-* { position: relative; }
+#user-settings-content-anchor #settings-category-anchor-*::before { content: "#"; position: absolute; left: -20px; top: 12px; color: #808080; font-size: 20px; line-height: 24px; }
 /* Discord makes it as big as a small window: this leaves room around it, and the page follows. The room at the sides
    is a border in the colour of --background-scrim, because Discord's dimming gets as narrow as the window. The
-   height can only be cut here, so in a big window a faint line of Discord's own frame is left just below it */
+   boxes inside it differ between a narrow and a wide window, and only a named one takes ::before, so the status bar
+   hangs on the numbered box around them. A faint line of Discord's own frame is left just below it */
 #layer-trap-user-settings { border-width: 0 24px; border-color: #000000b3; }
-#layer-trap-user-settings > #*-scrim > #* > #el { max-height: 97%; padding-bottom: 27px; background: #141414e0; }
-#layer-trap-user-settings > #*-scrim > #* > #el::before { content: "SETTINGS"; position: absolute; left: 0; bottom: 0; width: 84px; height: 26px; padding: 4px 0 0 13px; background: var(--param-accent); color: #141414; font-size: 13px; line-height: 18px; font-weight: 600; }
-#layer-trap-user-settings > #*-scrim > #* > #el::after { content: "esc close"; position: absolute; left: 84px; right: 0; bottom: 0; height: 26px; padding: 4px 0 0 14px; border-color: var(--rice-line); border-width: 1px 0 0 0; color: #808080; font-size: 13px; line-height: 18px; }
+#layer-trap-user-settings #*-scrim > #* { padding: 32px 0 41px 0; }
+#layer-trap-user-settings #*-scrim > #*::before { content: "SETTINGS"; position: absolute; left: 0; bottom: 14px; width: 84px; height: 27px; padding: 5px 0 0 13px; background: var(--param-accent); color: #141414; font-size: 13px; line-height: 18px; font-weight: 600; }
+#layer-trap-user-settings #*-scrim > #*::after { content: "esc close"; position: absolute; left: 84px; right: 0; bottom: 14px; height: 27px; padding: 5px 0 0 14px; background: #141414e0; border-color: #ffffff33; border-width: 0 1px 1px 0; color: #808080; font-size: 13px; line-height: 18px; }
 
 /* ---- floating windows: dialogs, right-click and dropdown menus. A thin light border, the small
    corners (8px here is the corner size: Sunbird scales a rule's corners with --radius-scale) and a dark

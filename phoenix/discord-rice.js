@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.10.8
+// @version 0.10.9
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -44,11 +44,11 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.10.8";
+const PLUGIN_VERSION = "0.10.9";
 // The version of discord-rice.theme.css this plugin was made with. Sunbird updates the plugin by itself, but a
 // theme file only when it came from its link and "Auto-update themes" is on, so the plugin says when that one is
 // behind.
-const THEME_VERSION = "0.10.5";
+const THEME_VERSION = "0.10.6";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons-2.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -598,29 +598,30 @@ ${hide(options.hideBell, "#tb-bell")}${hide(options.hideInbox, "#inbox")}${hide(
 #tb-video-call { position: relative; left: -80px; }
 #sunbird-header-dm-* { position: relative; left: -200px; }
 /* and it is a floating window like the dialogs: one thin frame around both panes, the page's title in a slim bar */
-#layer-trap-user-settings > #*-scrim > #* > div { border: 1px solid #ffffff33; border-radius: 8px; overflow: hidden; }
+#layer-trap-user-settings > #*-scrim > #* > #el, #layer-trap-user-settings #*-scrim > #* > div:not([id]) { padding-top: 0; border: 1px solid #ffffff33; border-radius: 8px 8px 0 0; overflow: hidden; background: #141414e0; }
 #user-settings-sidebar-landmark { border-color: var(--rice-line); border-width: 0 1px 0 0; }
-#layer-trap-user-settings > #*-scrim > #* > #el > #el > #el:first-child { height: 37px; min-height: 37px; padding-top: 0; padding-bottom: 0; border-color: var(--rice-line); border-width: 0 0 1px 0; }
+#layer-trap-user-settings > #*-scrim > #* > #el > #el > #el:first-child { border-color: var(--rice-line); border-width: 0 0 1px 0; }
 /* drawn like the rice's own window: one sheet that lets a little of the app through, a path over the
    list, tabs from edge to edge, a # in front of a page's sections and a status bar along the bottom */
 #user-settings-*, #layer-trap-user-settings > #*-scrim > #* > div > div { background: #14141400; }
 #user-settings-search { background: #ffffff0a; border: 1px solid #ffffff1f; }
 #user-settings-close { background: #14141400; width: 26px; height: 26px; margin-top: -3px; }
 #user-settings-close svg { width: 16px; height: 16px; }
-#user-settings-sidebar-landmark::before { content: "~/.config/discord/"; height: 37px; padding: 9px 16px 0 16px; border-color: var(--rice-line); border-width: 0 0 1px 0; color: #808080; font-size: 14px; line-height: 18px; }
+#user-settings-sidebar-landmark::before { content: "~/.config/discord/"; height: 49px; padding: 15px 16px 0 16px; border-color: var(--rice-line); border-width: 0 0 1px 0; color: #808080; font-size: 14px; line-height: 18px; }
 #user-settings-sidebar, #user-settings-sidebar-scroller { padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; }
 #user-settings-sidebar-scroller ButtonBase > #us-*, #user-settings-sidebar-scroller ButtonBase > #sunbird-* { border-radius: 0; height: 30px; min-height: 30px; padding-left: 8px; }
 #user-settings-sidebar-scroller > #*-list-item > #*-below { margin-left: 16px; }
 #user-settings-sidebar-footer { padding-left: 9px; padding-right: 9px; }
-#*-category-anchor-* > #el > #el > #mh.* { position: relative; }
-#*-category-anchor-* > #el > #el > #mh.*::before { content: "#"; position: absolute; left: -20px; top: 0; color: #808080; font-size: 20px; line-height: 24px; }
+#user-settings-content-anchor #settings-category-anchor-* { position: relative; }
+#user-settings-content-anchor #settings-category-anchor-*::before { content: "#"; position: absolute; left: -20px; top: 12px; color: #808080; font-size: 20px; line-height: 24px; }
 /* Discord makes it as big as a small window: this leaves room around it, and the page follows. The room at the sides
    is a border in the colour of --background-scrim, because Discord's dimming gets as narrow as the window. The
-   height can only be cut here, so in a big window a faint line of Discord's own frame is left just below it */
+   boxes inside it differ between a narrow and a wide window, and only a named one takes ::before, so the status bar
+   hangs on the numbered box around them. A faint line of Discord's own frame is left just below it */
 #layer-trap-user-settings { border-width: 0 24px; border-color: #000000b3; }
-#layer-trap-user-settings > #*-scrim > #* > #el { max-height: 97%; padding-bottom: 27px; background: #141414e0; }
-#layer-trap-user-settings > #*-scrim > #* > #el::before { content: "SETTINGS"; position: absolute; left: 0; bottom: 0; width: 84px; height: 26px; padding: 4px 0 0 13px; background: ${accent()}; color: #141414; font-size: 13px; line-height: 18px; font-weight: 600; }
-#layer-trap-user-settings > #*-scrim > #* > #el::after { content: "esc close"; position: absolute; left: 84px; right: 0; bottom: 0; height: 26px; padding: 4px 0 0 14px; border-color: var(--rice-line); border-width: 1px 0 0 0; color: #808080; font-size: 13px; line-height: 18px; }
+#layer-trap-user-settings #*-scrim > #* { padding: 32px 0 41px 0; }
+#layer-trap-user-settings #*-scrim > #*::before { content: "SETTINGS"; position: absolute; left: 0; bottom: 14px; width: 84px; height: 27px; padding: 5px 0 0 13px; background: ${accent()}; color: #141414; font-size: 13px; line-height: 18px; font-weight: 600; }
+#layer-trap-user-settings #*-scrim > #*::after { content: "esc close"; position: absolute; left: 84px; right: 0; bottom: 14px; height: 27px; padding: 5px 0 0 14px; background: #141414e0; border-color: #ffffff33; border-width: 0 1px 1px 0; color: #808080; font-size: 13px; line-height: 18px; }
 
 #mana-modal-content > div > div > #el { background: #121212f2; border: 1px solid #ffffff33; border-radius: 8px; overflow: hidden; }
 #mana-modal-content > div > div > #el > #mh.0.0.0.0 { border-color: var(--rice-line); border-width: 0 0 1px 0; padding: 7px 100px 7px 14px; margin: -24px -80px 0 -24px; }
