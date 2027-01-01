@@ -1,5 +1,5 @@
 // @description discord-rice on Phoenix: the look, and the discord-rice window that sets it
-// @version 0.10.9
+// @version 0.10.10
 // @author Plyxen
 // @platform desktop
 // @permissions http
@@ -44,11 +44,11 @@
 //
 // Install: Settings > Sunbird > Plugins > Install from File, and pick this file.
 
-const PLUGIN_VERSION = "0.10.9";
+const PLUGIN_VERSION = "0.10.10";
 // The version of discord-rice.theme.css this plugin was made with. Sunbird updates the plugin by itself, but a
 // theme file only when it came from its link and "Auto-update themes" is on, so the plugin says when that one is
 // behind.
-const THEME_VERSION = "0.10.6";
+const THEME_VERSION = "0.10.7";
 const TABS = ["about", "look", "wallpaper", "hide", "servers"];
 // The drawings in fonts/discord-rice-icons-2.ttf, in the order of their characters (U+E000 onwards). The file is
 // built by tools/build-icons.py from the drawings in the old theme; a new one goes at the end of both lists.
@@ -445,9 +445,12 @@ function lookCss() {
 #rail-nav { left: 20px; width: 52px; min-width: 52px; max-width: 52px; }
 #rail, #rail-list { width: 52px; min-width: 52px; max-width: 52px; }
 /* Discord keeps room for the user card at the end of both lists. The card is not over the servers here, so they go on to
-   the bottom of the window; the channels and DMs stop at the card's line instead of behind it. The room grows with the
-   card, so in a call the servers stop a little earlier */
-#rail { position: absolute; top: 0; bottom: -83px; left: 0; height: auto; }
+   the bottom of the window; the channels and DMs stop at the card's line instead of behind it. That takes 83px with the
+   normal card and up to 200px more in a call, where the card is taller. So the list always runs 200px too far, out of the
+   window, with as much room after its last server, which can still be scrolled into view; its NEW mark moves up as far */
+#rail { position: absolute; top: 0; bottom: -283px; left: 0; height: auto; }
+#rail-list { padding-bottom: 200px; }
+#rail-unread-bottom { bottom: 208px; }
 #sidebar-nav { padding-bottom: 7px; }
 #rail-list > div:not([id]) { margin-left: -10px; margin-top: 4px; }
 #rail-list #mana-tooltip-hover { width: 40px; height: 40px; }
